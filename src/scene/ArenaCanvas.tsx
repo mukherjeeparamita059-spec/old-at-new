@@ -28,8 +28,8 @@ export interface ArenaCanvasProps {
 const ORBIT_DURATION = 3.8; // seconds
 const CITY_DURATION = 3.2; // seconds
 
-const ARENA_HOME_POS = new THREE.Vector3(38, 25, 34);
-const ARENA_HOME_TARGET = new THREE.Vector3(0, 2.2, 0);
+const ARENA_HOME_POS = new THREE.Vector3(34, 27, 30);
+const ARENA_HOME_TARGET = new THREE.Vector3(0, 2.0, 0);
 
 interface SceneControllerProps extends ArenaCanvasProps {}
 
@@ -417,16 +417,19 @@ function SceneController({
         </>
       )}
 
-      {/* Interactive OrbitControls in `arena` stage (and gentle pan disabled in others) */}
+      {/* Interactive OrbitControls in `arena` stage — pan locked so arena stays centered & base never shows */}
       <OrbitControls
         ref={controlsRef}
         enabled={stage === 'arena'}
+        enablePan={false}
         enableDamping
-        dampingFactor={0.07}
-        minDistance={12}
-        maxDistance={64}
-        minPolarAngle={0.28}
-        maxPolarAngle={Math.PI * 0.46}
+        dampingFactor={0.05}
+        rotateSpeed={0.62}
+        zoomSpeed={0.72}
+        minDistance={16}
+        maxDistance={48}
+        minPolarAngle={0.34}
+        maxPolarAngle={Math.PI * 0.36}
         target={[ARENA_HOME_TARGET.x, ARENA_HOME_TARGET.y, ARENA_HOME_TARGET.z]}
       />
     </>

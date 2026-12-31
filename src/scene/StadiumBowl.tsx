@@ -765,10 +765,10 @@ export function StadiumBowl({
         <meshBasicMaterial color="#0b4bff" />
       </mesh>
 
-      {/* Dark arena floor deck surrounding the apron beneath lower bowl */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 0]}>
-        <circleGeometry args={[52, 64]} />
-        <meshStandardMaterial color="#060d20" roughness={0.85} />
+      {/* Extended dark arena concourse deck surrounding the apron so base edge never peeks out */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.06, 0]}>
+        <circleGeometry args={[96, 64]} />
+        <meshStandardMaterial color="#04091a" roughness={0.9} />
       </mesh>
 
       {/* Basketball hoops (OLD west & NEW east) */}

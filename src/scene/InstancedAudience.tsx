@@ -318,26 +318,62 @@ export function InstancedAudience({
   }, [stage, selectedSeat, selectedSectionId]);
 
   const cheeringArmsRef = useRef<THREE.Group>(null);
+  const crowdAnimDummy = useMemo(() => new THREE.Object3D(), []);
+  const crowdTickRef = useRef(0);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
+    const t = clock.elapsedTime;
+
     // Twinkle camera flashes across opposite bowl during slam dunk
     if (flashPointsRef.current) {
       const mat = flashPointsRef.current.material as THREE.PointsMaterial;
       if (slamDunkActive) {
-        const pulse = Math.abs(Math.sin(clock.elapsedTime * 11.5)) * 0.78 + 0.14;
+        const pulse = Math.abs(Math.sin(t * 11.5)) * 0.78 + 0.14;
         mat.opacity = pulse;
       } else {
         mat.opacity = 0;
       }
     }
 
-    // Subtle excited bounce for foreground fans during slam dunk
+    // Living subtle stadium wave & breathing bob on foreground fans (always alive, boosted on slam dunk)
     if (cheeringArmsRef.current) {
       if (slamDunkActive) {
-        cheeringArmsRef.current.position.y = Math.abs(Math.sin(clock.elapsedTime * 7.2)) * 0.14;
+        cheeringArmsRef.current.position.y = Math.abs(Math.sin(t * 7.2)) * 0.16;
       } else {
-        cheeringArmsRef.current.position.y = 0;
+        cheeringArmsRef.current.position.y = Math.sin(t * 1.9) * 0.025;
       }
+    }
+
+    // Living stadium bowl crowd ripple (throttled ~18fps so mobile stays silky-smooth)
+    crowdTickRef.current += delta;
+    if (
+      crowdTickRef.current > 0.055 &&
+      torsoMeshRef.current &&
+      headMeshRef.current &&
+      visibleCrowd.length > 0 &&
+      (stage === 'arena' || stage === 'section' || stage === 'seat')
+    ) {
+      crowdTickRef.current = 0;
+      const amp = slamDunkActive ? 0.16 : 0.032;
+      const freq = slamDunkActive ? 6.5 : 1.7;
+      for (let i = 0; i < visibleCrowd.length; i += 2) {
+        const p = visibleCrowd[i];
+        const wave = Math.sin(t * freq + i * 0.37) * amp + (slamDunkActive ? Math.abs(Math.sin(t * 4.2 + i)) * 0.1 : 0);
+
+        crowdAnimDummy.position.set(p.x, p.y + 0.56 * p.scale + wave, p.z);
+        crowdAnimDummy.rotation.set(0, p.yaw, Math.sin(t * 1.3 + i * 0.7) * 0.03);
+        crowdAnimDummy.scale.set(0.46 * p.scale, 0.62 * p.scale, 0.28 * p.scale);
+        crowdAnimDummy.updateMatrix();
+        torsoMeshRef.current.setMatrixAt(i, crowdAnimDummy.matrix);
+
+        crowdAnimDummy.position.set(p.x, p.y + 1.02 * p.scale + wave * 1.08, p.z);
+        crowdAnimDummy.rotation.set(0, p.yaw, 0);
+        crowdAnimDummy.scale.set(0.19 * p.scale, 0.22 * p.scale, 0.19 * p.scale);
+        crowdAnimDummy.updateMatrix();
+        headMeshRef.current.setMatrixAt(i, crowdAnimDummy.matrix);
+      }
+      torsoMeshRef.current.instanceMatrix.needsUpdate = true;
+      headMeshRef.current.instanceMatrix.needsUpdate = true;
     }
   });
 
@@ -420,26 +456,22 @@ export function InstancedAudience({
             const isVipRow = seat.rowIndex <= 2; // Rows A-C court-front VIP tier
             const isMidRow = seat.rowIndex >= 3 && seat.rowIndex <= 6; // Rows D-G prime mid
 
-            const tierColor = isVipRow ? '#2596ff' : isMidRow ? '#145bff' : '#0c3bb5';
-            const seatColor = isReserved
-              ? '#2e384b'
-              : isSelected
-                ? '#7ae3ff'
-                : isHovered
-                  ? '#ffffff'
-                  : tierColor;
+            const tierColor = isVipRow ? '#38bdf8' : isMidRow ? '#1d6bff' : '#0b4bff';
+            const glowColor = isVipRow ? '#38bdf8' : isMidRow ? '#3b82ff' : '#2563eb';
+            const seatColor = isReserved ? '#2a3345' : tierColor;
 
-            const emissive = isReserved
-              ? '#000000'
+            const emissive = isReserved ? '#000000' : glowColor;
+            const emissivePower = isReserved
+              ? 0
               : isSelected
-                ? '#22d3ee'
+                ? 1.65
                 : isHovered
-                  ? '#93c5fd'
+                  ? 1.25
                   : isVipRow
-                    ? '#0e45b5'
-                    : '#06268c';
+                    ? 0.28
+                    : 0.18;
 
-            const liftY = isHovered ? 0.24 : isSelected ? 0.18 : 0;
+            const liftY = isHovered ? 0.18 : isSelected ? 0.22 : 0;
 
             return (
               <group
@@ -459,52 +491,64 @@ export function InstancedAudience({
                   if (!isReserved) onSeatClick(seat);
                 }}
               >
-                {/* Seat cushion pan */}
+                {/* Seat cushion pan — illuminated in its own tier color when active */}
                 <mesh position={[0, 0, 0.08]}>
                   <boxGeometry args={[0.5, 0.11, 0.44]} />
                   <meshStandardMaterial
                     color={seatColor}
                     emissive={emissive}
-                    emissiveIntensity={isHovered ? 0.95 : isSelected ? 0.8 : 0.28}
-                    roughness={0.36}
-                    metalness={0.2}
+                    emissiveIntensity={emissivePower}
+                    roughness={isSelected || isHovered ? 0.22 : 0.36}
+                    metalness={0.22}
                   />
                 </mesh>
-                {/* Curved padded seat backrest */}
+                {/* Curved padded seat backrest — illuminated in its own tier color */}
                 <mesh position={[0, 0.28, -0.14]} rotation={[-0.12, 0, 0]}>
                   <boxGeometry args={[0.5, 0.54, 0.1]} />
                   <meshStandardMaterial
                     color={seatColor}
                     emissive={emissive}
-                    emissiveIntensity={isHovered ? 1.0 : isSelected ? 0.85 : 0.32}
-                    roughness={0.34}
-                    metalness={0.2}
+                    emissiveIntensity={emissivePower}
+                    roughness={isSelected || isHovered ? 0.22 : 0.34}
+                    metalness={0.22}
                   />
                 </mesh>
                 {/* Left & Right armrests */}
                 <mesh position={[-0.27, 0.16, 0.05]}>
                   <boxGeometry args={[0.045, 0.06, 0.36]} />
-                  <meshStandardMaterial color="#0b1224" roughness={0.5} metalness={0.4} />
+                  <meshStandardMaterial
+                    color={isSelected || isHovered ? glowColor : '#0b1224'}
+                    emissive={isSelected || isHovered ? glowColor : '#000000'}
+                    emissiveIntensity={isSelected || isHovered ? 0.9 : 0}
+                    roughness={0.45}
+                    metalness={0.4}
+                  />
                 </mesh>
                 <mesh position={[0.27, 0.16, 0.05]}>
                   <boxGeometry args={[0.045, 0.06, 0.36]} />
-                  <meshStandardMaterial color="#0b1224" roughness={0.5} metalness={0.4} />
+                  <meshStandardMaterial
+                    color={isSelected || isHovered ? glowColor : '#0b1224'}
+                    emissive={isSelected || isHovered ? glowColor : '#000000'}
+                    emissiveIntensity={isSelected || isHovered ? 0.9 : 0}
+                    roughness={0.45}
+                    metalness={0.4}
+                  />
                 </mesh>
-                {/* Bright cyan/white glowing selection halo + floating diamond beacon */}
+                {/* Sleek same-color glowing ring halo underneath seat + subtle rim strip on headrest */}
                 {(isSelected || isHovered) && (
                   <>
-                    <mesh position={[0, 0.22, 0.02]}>
-                      <boxGeometry args={[0.62, 0.7, 0.62]} />
+                    <mesh position={[0, -0.09, 0.06]} rotation={[-Math.PI / 2, 0, 0]}>
+                      <ringGeometry args={[0.31, 0.44, 24]} />
                       <meshBasicMaterial
-                        color={isSelected ? '#66e0ff' : '#ffffff'}
-                        wireframe
+                        color={glowColor}
                         transparent
-                        opacity={0.85}
+                        opacity={isSelected ? 0.92 : 0.72}
+                        side={THREE.DoubleSide}
                       />
                     </mesh>
-                    <mesh position={[0, 0.95, 0]} rotation={[Math.PI, 0, 0]}>
-                      <coneGeometry args={[0.16, 0.34, 4]} />
-                      <meshBasicMaterial color={isSelected ? '#22d3ee' : '#ffffff'} />
+                    <mesh position={[0, 0.56, -0.175]} rotation={[-0.12, 0, 0]}>
+                      <boxGeometry args={[0.52, 0.045, 0.115]} />
+                      <meshBasicMaterial color={glowColor} />
                     </mesh>
                   </>
                 )}

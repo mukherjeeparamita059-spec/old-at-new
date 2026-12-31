@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import QRCode from 'qrcode';
 import {
   ArrowLeft,
   Check,
@@ -209,6 +210,7 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
   const [holderEmail, setHolderEmail] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
   const activeEditionOption = useMemo(
     () => DELIVERY_OPTIONS.find((opt) => opt.id === edition) ?? DELIVERY_OPTIONS[0],
@@ -216,6 +218,57 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
   );
 
   const totalPrice = seat.price + activeEditionOption.fee + SERVICE_FEE;
+
+  const displayTicketId =
+    reservation?.ticketId || `OAN-${section.id}${seat.row}${seat.seatNumber}-${EVENT_META.time}`;
+  const displayHolderName = reservation?.holderName || holderName.trim() || 'GUEST PASS';
+  const displayHolderEmail = reservation?.holderEmail || holderEmail.trim() || 'unregistered';
+
+  useEffect(() => {
+    const payload = [
+      `OLD AT NEW · PARQUET`,
+      `TICKET NO: ${displayTicketId}`,
+      `HOLDER: ${displayHolderName}`,
+      `EMAIL: ${displayHolderEmail}`,
+      `SEAT: SEC ${section.id} | ROW ${seat.row} | SEAT ${seat.seatNumber} | GATE ${section.gate}`,
+      `EVENT: ${EVENT_META.date} · ${EVENT_META.time}`,
+      `EDITION: ${activeEditionOption.shortLabel}`,
+      `TOTAL: ${formatINR(reservation?.totalPrice ?? totalPrice)}`,
+      `STATUS: ${reservation ? 'CONFIRMED' : 'PREVIEW'}`,
+    ].join('\n');
+
+    let cancelled = false;
+    QRCode.toDataURL(payload, {
+      errorCorrectionLevel: 'M',
+      margin: 1,
+      width: 220,
+      color: {
+        dark: '#051646',
+        light: '#ffffff',
+      },
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl('');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    displayTicketId,
+    displayHolderName,
+    displayHolderEmail,
+    section.id,
+    section.gate,
+    seat.row,
+    seat.seatNumber,
+    activeEditionOption.shortLabel,
+    reservation,
+    totalPrice,
+  ]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -486,26 +539,25 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                     </div>
                   </div>
 
-                  {/* Mobile edition compact QR matrix OR Barcode strip */}
+                  {/* Real scannable QR code + Barcode strip (all 3 editions) */}
                   <div className="mt-2.5 border-t border-[#08277a]/20 pt-2">
-                    {edition === 'mobile' && (
-                      <div className="mb-1.5 flex items-center justify-center">
-                        <div className="grid grid-cols-7 gap-[2px] rounded border border-[#0b4bff]/30 bg-white p-1.5">
-                          {Array.from({ length: 49 }, (_, i) => {
-                            const on = ((i * 7 + i + section.index) % 3 === 0) || i < 7 || i % 7 === 0 || i === 24;
-                            return (
-                              <span
-                                key={i}
-                                className={`h-1.5 w-1.5 ${on ? 'bg-[#051646]' : 'bg-transparent'}`}
-                              />
-                            );
-                          })}
+                    {qrDataUrl && (
+                      <div className="mb-1.5 flex flex-col items-center justify-center">
+                        <div className="rounded border border-[#0b4bff]/35 bg-white p-1 shadow-sm">
+                          <img
+                            src={qrDataUrl}
+                            alt={`Scannable QR code for ticket ${displayTicketId}`}
+                            className="h-[74px] w-[74px] sm:h-[82px] sm:w-[82px] object-contain"
+                          />
                         </div>
+                        <span className="mt-0.5 font-mono text-[6.5px] font-bold uppercase tracking-[0.14em] text-[#08277a]/75">
+                          SCAN FOR TICKET INFO
+                        </span>
                       </div>
                     )}
-                    <div className="barcode-horizontal h-7 w-full rounded-[1px]" />
+                    <div className="barcode-horizontal h-6 w-full rounded-[1px]" />
                     <div className="mt-1 truncate text-center font-mono text-[8px] font-bold tracking-[0.14em] text-[#051646]">
-                      {reservation?.barcode || `OAN-${section.id}${seat.row}${seat.seatNumber}-${EVENT_META.time}`}
+                      {reservation?.barcode || displayTicketId}
                     </div>
                   </div>
                 </div>
