@@ -211,6 +211,40 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [deviceNow, setDeviceNow] = useState<Date>(() => new Date());
+  const [collectorSerial, setCollectorSerial] = useState<number>(() => {
+    try {
+      const saved = parseInt(localStorage.getItem('oan_collector_serial') || '1', 10);
+      return Number.isFinite(saved) && saved >= 1 ? saved : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const [lockedSerial, setLockedSerial] = useState<number | null>(null);
+
+  // Keep device's live current date & time updated every second
+  useEffect(() => {
+    const timer = window.setInterval(() => setDeviceNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const formattedDeviceDateTime = useMemo(() => {
+    const datePart = deviceNow.toLocaleDateString(undefined, {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const timePart = deviceNow.toLocaleTimeString(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    });
+    return `${datePart.toUpperCase()} · ${timePart.toUpperCase()}`;
+  }, [deviceNow]);
+
+  const activeSerial = lockedSerial ?? collectorSerial;
+  const collectorSerialLabel = `NO. ${String(activeSerial).padStart(3, '0')} / 500`;
 
   const activeEditionOption = useMemo(
     () => DELIVERY_OPTIONS.find((opt) => opt.id === edition) ?? DELIVERY_OPTIONS[0],
@@ -225,7 +259,7 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
   const displayHolderEmail = reservation?.holderEmail || holderEmail.trim() || 'unregistered';
 
   useEffect(() => {
-    const payload = [
+    const payloadLines = [
       `OLD AT NEW · PARQUET`,
       `TICKET NO: ${displayTicketId}`,
       `HOLDER: ${displayHolderName}`,
@@ -233,9 +267,16 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
       `SEAT: SEC ${section.id} | ROW ${seat.row} | SEAT ${seat.seatNumber} | GATE ${section.gate}`,
       `EVENT: ${EVENT_META.date} · ${EVENT_META.time}`,
       `EDITION: ${activeEditionOption.shortLabel}`,
+    ];
+    if (edition === 'collector') {
+      payloadLines.push(`COLLECTOR CARD: ${collectorSerialLabel}`);
+    }
+    payloadLines.push(
+      `ISSUED: ${formattedDeviceDateTime}`,
       `TOTAL: ${formatINR(reservation?.totalPrice ?? totalPrice)}`,
-      `STATUS: ${reservation ? 'CONFIRMED' : 'PREVIEW'}`,
-    ].join('\n');
+      `STATUS: ${reservation ? 'CONFIRMED' : 'PREVIEW'}`
+    );
+    const payload = payloadLines.join('\n');
 
     let cancelled = false;
     QRCode.toDataURL(payload, {
@@ -266,6 +307,9 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
     seat.row,
     seat.seatNumber,
     activeEditionOption.shortLabel,
+    edition,
+    collectorSerialLabel,
+    formattedDeviceDateTime,
     reservation,
     totalPrice,
   ]);
@@ -284,6 +328,20 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
       return;
     }
     setFormError(null);
+
+    // Auto-increment Collector card serial number & persist in localStorage
+    if (edition === 'collector') {
+      const assigned = collectorSerial;
+      setLockedSerial(assigned);
+      const nextSerial = assigned + 1;
+      setCollectorSerial(nextSerial);
+      try {
+        localStorage.setItem('oan_collector_serial', String(nextSerial));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
     onConfirmBooking({ holderName: cleanName, holderEmail: cleanEmail });
   };
 
@@ -382,7 +440,7 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                   {edition === 'collector' && (
                     <div className="mb-2 flex items-center justify-between rounded-sm bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 px-2.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.2em] text-[#051646]">
                       <span>LIMITED COLLECTOR EDITION</span>
-                      <span>NO. 001 / 500</span>
+                      <span>{collectorSerialLabel}</span>
                     </div>
                   )}
 
@@ -468,6 +526,11 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                           <span className="font-bold text-white">
                             {activeEditionOption.shortLabel}
                           </span>
+                        </div>
+
+                        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 font-mono text-[8.5px] uppercase tracking-[0.14em] text-blue-200/80">
+                          <span>ISSUED: {formattedDeviceDateTime}</span>
+                          <span>ID: {displayTicketId}</span>
                         </div>
                       </div>
                     </div>

@@ -372,23 +372,64 @@ export function playSlamDunk(): void {
   swish.start(now + 0.05);
   swish.stop(now + 0.32);
 
-  // 3) Brief roaring crowd cheer swell
+  // 3) Huge multi-layered roaring crowd cheer swell (~3.4s packed arena eruption!)
+  // Layer A: Deep stadium bass roar
+  const roarLow = ac.createBufferSource();
+  roarLow.buffer = nBuf;
+  roarLow.loop = true;
+  const roarLowFilter = ac.createBiquadFilter();
+  roarLowFilter.type = 'bandpass';
+  roarLowFilter.frequency.setValueAtTime(320, now + 0.06);
+  roarLowFilter.frequency.exponentialRampToValueAtTime(520, now + 0.55);
+  roarLowFilter.frequency.exponentialRampToValueAtTime(290, now + 3.2);
+  roarLowFilter.Q.setValueAtTime(0.65, now + 0.06);
+  const roarLowGain = ac.createGain();
+  roarLowGain.gain.setValueAtTime(0.0001, now + 0.06);
+  roarLowGain.gain.linearRampToValueAtTime(0.28, now + 0.3);
+  roarLowGain.gain.linearRampToValueAtTime(0.22, now + 1.45);
+  roarLowGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
+  roarLow.connect(roarLowFilter).connect(roarLowGain).connect(ac.destination);
+  roarLow.start(now + 0.06);
+  roarLow.stop(now + 3.45);
+
+  // Layer B: Bright sweeping crowd cheer ("WOOOOAAAH!")
   const cheer = ac.createBufferSource();
   cheer.buffer = nBuf;
   cheer.loop = true;
   const cheerFilter = ac.createBiquadFilter();
   cheerFilter.type = 'bandpass';
-  cheerFilter.frequency.setValueAtTime(850, now + 0.08);
-  cheerFilter.frequency.exponentialRampToValueAtTime(1350, now + 0.45);
-  cheerFilter.frequency.exponentialRampToValueAtTime(750, now + 1.25);
-  cheerFilter.Q.setValueAtTime(0.7, now + 0.08);
+  cheerFilter.frequency.setValueAtTime(920, now + 0.08);
+  cheerFilter.frequency.exponentialRampToValueAtTime(1780, now + 0.48);
+  cheerFilter.frequency.exponentialRampToValueAtTime(1180, now + 1.7);
+  cheerFilter.frequency.exponentialRampToValueAtTime(860, now + 3.15);
+  cheerFilter.Q.setValueAtTime(0.85, now + 0.08);
   const cheerGain = ac.createGain();
   cheerGain.gain.setValueAtTime(0.0001, now + 0.08);
-  cheerGain.gain.linearRampToValueAtTime(0.2, now + 0.26);
-  cheerGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+  cheerGain.gain.linearRampToValueAtTime(0.26, now + 0.28);
+  cheerGain.gain.linearRampToValueAtTime(0.18, now + 1.6);
+  cheerGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.3);
   cheer.connect(cheerFilter).connect(cheerGain).connect(ac.destination);
   cheer.start(now + 0.08);
-  cheer.stop(now + 1.4);
+  cheer.stop(now + 3.35);
+
+  // Layer C: Excited applause / clapping shimmer bursts
+  for (let c = 0; c < 12; c++) {
+    const start = now + 0.25 + c * 0.21 + (c % 2 === 0 ? 0.03 : -0.02);
+    const clap = ac.createBufferSource();
+    clap.buffer = nBuf;
+    const clapFilter = ac.createBiquadFilter();
+    clapFilter.type = 'bandpass';
+    clapFilter.frequency.setValueAtTime(1600 + (c % 3) * 380, start);
+    clapFilter.Q.setValueAtTime(1.6, start);
+    const clapGain = ac.createGain();
+    const fade = Math.max(0.25, 1 - c / 14);
+    clapGain.gain.setValueAtTime(0.0001, start);
+    clapGain.gain.linearRampToValueAtTime(0.09 * fade, start + 0.012);
+    clapGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
+    clap.connect(clapFilter).connect(clapGain).connect(ac.destination);
+    clap.start(start);
+    clap.stop(start + 0.16);
+  }
 }
 
 /**
