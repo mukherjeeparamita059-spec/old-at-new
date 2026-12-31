@@ -191,6 +191,44 @@ export const SectionHud: React.FC<SectionHudProps> = ({
                     </span>
                   </div>
 
+                  {/* One-tap smart seat pickers */}
+                  <div className="mb-2 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const front = seats.find((s) => s.status === 'available' && s.rowIndex <= 2);
+                        const fallback = seats.find((s) => s.status === 'available');
+                        if (front || fallback) onSeatClick((front ?? fallback)!);
+                      }}
+                      className="flex-1 rounded border border-[#38bdf8]/40 bg-[#0b4bff]/25 px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.1em] text-sky-200 transition hover:bg-[#0b4bff] hover:text-white"
+                    >
+                      Closest
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const best = [...seats]
+                          .filter((s) => s.status === 'available')
+                          .sort((a, b) => a.price - b.price)[0];
+                        if (best) onSeatClick(best);
+                      }}
+                      className="flex-1 rounded border border-emerald-400/35 bg-emerald-500/15 px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.1em] text-emerald-200 transition hover:bg-emerald-500 hover:text-white"
+                    >
+                      Best Value
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const h5 = seats.find((s) => s.row === 'H' && s.seatNumber === 5 && s.status === 'available');
+                        const mid = seats.find((s) => s.status === 'available' && s.rowIndex >= 4 && s.seatNumber >= 6 && s.seatNumber <= 10);
+                        if (h5 || mid) onSeatClick((h5 ?? mid)!);
+                      }}
+                      className="flex-1 rounded border border-white/25 bg-white/10 px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.1em] text-white transition hover:bg-white hover:text-[#060c1f]"
+                    >
+                      Prime View
+                    </button>
+                  </div>
+
                   {/* Court direction indicator */}
                   <div className="mb-2.5 flex items-center justify-center rounded border border-[#1964ff]/45 bg-[#0b4bff]/20 py-1 font-mono text-[9px] uppercase tracking-[0.28em] text-blue-200">
                     ▲ COURT SIDE (FRONT) ▲

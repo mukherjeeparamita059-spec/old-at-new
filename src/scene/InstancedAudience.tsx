@@ -417,24 +417,29 @@ export function InstancedAudience({
             const isReserved = seat.status === 'reserved';
             const isHovered = hoveredSeat?.id === seat.id;
             const isSelected = selectedSeat?.id === seat.id;
+            const isVipRow = seat.rowIndex <= 2; // Rows A-C court-front VIP tier
+            const isMidRow = seat.rowIndex >= 3 && seat.rowIndex <= 6; // Rows D-G prime mid
 
+            const tierColor = isVipRow ? '#2596ff' : isMidRow ? '#145bff' : '#0c3bb5';
             const seatColor = isReserved
-              ? '#364156'
+              ? '#2e384b'
               : isSelected
                 ? '#7ae3ff'
                 : isHovered
                   ? '#ffffff'
-                  : '#145bff';
+                  : tierColor;
 
             const emissive = isReserved
               ? '#000000'
               : isSelected
-                ? '#1cb8ff'
+                ? '#22d3ee'
                 : isHovered
-                  ? '#8cd2ff'
-                  : '#06268c';
+                  ? '#93c5fd'
+                  : isVipRow
+                    ? '#0e45b5'
+                    : '#06268c';
 
-            const liftY = isHovered ? 0.22 : isSelected ? 0.16 : 0;
+            const liftY = isHovered ? 0.24 : isSelected ? 0.18 : 0;
 
             return (
               <group
@@ -456,37 +461,52 @@ export function InstancedAudience({
               >
                 {/* Seat cushion pan */}
                 <mesh position={[0, 0, 0.08]}>
-                  <boxGeometry args={[0.52, 0.1, 0.44]} />
+                  <boxGeometry args={[0.5, 0.11, 0.44]} />
                   <meshStandardMaterial
                     color={seatColor}
                     emissive={emissive}
-                    emissiveIntensity={isHovered ? 0.9 : isSelected ? 0.75 : 0.25}
-                    roughness={0.38}
-                    metalness={0.18}
-                  />
-                </mesh>
-                {/* Seat backrest */}
-                <mesh position={[0, 0.28, -0.14]} rotation={[-0.12, 0, 0]}>
-                  <boxGeometry args={[0.52, 0.54, 0.09]} />
-                  <meshStandardMaterial
-                    color={seatColor}
-                    emissive={emissive}
-                    emissiveIntensity={isHovered ? 0.95 : isSelected ? 0.8 : 0.3}
+                    emissiveIntensity={isHovered ? 0.95 : isSelected ? 0.8 : 0.28}
                     roughness={0.36}
-                    metalness={0.18}
+                    metalness={0.2}
                   />
                 </mesh>
-                {/* Bright cyan/white glowing selection halo */}
+                {/* Curved padded seat backrest */}
+                <mesh position={[0, 0.28, -0.14]} rotation={[-0.12, 0, 0]}>
+                  <boxGeometry args={[0.5, 0.54, 0.1]} />
+                  <meshStandardMaterial
+                    color={seatColor}
+                    emissive={emissive}
+                    emissiveIntensity={isHovered ? 1.0 : isSelected ? 0.85 : 0.32}
+                    roughness={0.34}
+                    metalness={0.2}
+                  />
+                </mesh>
+                {/* Left & Right armrests */}
+                <mesh position={[-0.27, 0.16, 0.05]}>
+                  <boxGeometry args={[0.045, 0.06, 0.36]} />
+                  <meshStandardMaterial color="#0b1224" roughness={0.5} metalness={0.4} />
+                </mesh>
+                <mesh position={[0.27, 0.16, 0.05]}>
+                  <boxGeometry args={[0.045, 0.06, 0.36]} />
+                  <meshStandardMaterial color="#0b1224" roughness={0.5} metalness={0.4} />
+                </mesh>
+                {/* Bright cyan/white glowing selection halo + floating diamond beacon */}
                 {(isSelected || isHovered) && (
-                  <mesh position={[0, 0.22, 0.02]}>
-                    <boxGeometry args={[0.62, 0.7, 0.62]} />
-                    <meshBasicMaterial
-                      color={isSelected ? '#66e0ff' : '#ffffff'}
-                      wireframe
-                      transparent
-                      opacity={0.78}
-                    />
-                  </mesh>
+                  <>
+                    <mesh position={[0, 0.22, 0.02]}>
+                      <boxGeometry args={[0.62, 0.7, 0.62]} />
+                      <meshBasicMaterial
+                        color={isSelected ? '#66e0ff' : '#ffffff'}
+                        wireframe
+                        transparent
+                        opacity={0.85}
+                      />
+                    </mesh>
+                    <mesh position={[0, 0.95, 0]} rotation={[Math.PI, 0, 0]}>
+                      <coneGeometry args={[0.16, 0.34, 4]} />
+                      <meshBasicMaterial color={isSelected ? '#22d3ee' : '#ffffff'} />
+                    </mesh>
+                  </>
                 )}
               </group>
             );

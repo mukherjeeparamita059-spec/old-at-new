@@ -35,29 +35,78 @@ export interface StadiumBowlProps {
 
 interface PlayerConfig {
   id: string;
+  number: string;
   team: 'OLD' | 'NEW';
   x: number;
   z: number;
   yaw: number;
   pose: 'dribble' | 'defend' | 'sprint' | 'watch' | 'dunker';
   skin: string;
+  hair: string;
+  headband?: boolean;
   height: number;
 }
 
 const PLAYERS: PlayerConfig[] = [
   // OLD team (White / Red) — hero #23 is the dunker
-  { id: 'old-23', team: 'OLD', x: 6.2, z: 0.4, yaw: Math.PI / 2, pose: 'dunker', skin: '#7a4b32', height: 1.05 },
-  { id: 'old-10', team: 'OLD', x: -1.8, z: -4.2, yaw: 0.9, pose: 'sprint', skin: '#d8a682', height: 0.98 },
-  { id: 'old-7', team: 'OLD', x: 2.8, z: 4.8, yaw: 1.4, pose: 'watch', skin: '#5c3824', height: 1.02 },
-  { id: 'old-33', team: 'OLD', x: -6.4, z: 1.9, yaw: 0.5, pose: 'dribble', skin: '#9d6a49', height: 1.08 },
-  { id: 'old-14', team: 'OLD', x: 8.6, z: -4.6, yaw: 2.1, pose: 'watch', skin: '#e0b494', height: 0.96 },
+  { id: 'old-23', number: '23', team: 'OLD', x: 6.2, z: 0.4, yaw: Math.PI / 2, pose: 'dunker', skin: '#7a4b32', hair: '#161210', headband: true, height: 1.07 },
+  { id: 'old-10', number: '10', team: 'OLD', x: -1.8, z: -4.2, yaw: 0.9, pose: 'sprint', skin: '#d8a682', hair: '#2c1e16', height: 0.99 },
+  { id: 'old-7',  number: '7',  team: 'OLD', x: 2.8, z: 4.8, yaw: 1.4, pose: 'watch', skin: '#5c3824', hair: '#141110', headband: true, height: 1.03 },
+  { id: 'old-33', number: '33', team: 'OLD', x: -6.4, z: 1.9, yaw: 0.5, pose: 'dribble', skin: '#9d6a49', hair: '#1a1412', height: 1.08 },
+  { id: 'old-14', number: '14', team: 'OLD', x: 8.6, z: -4.6, yaw: 2.1, pose: 'watch', skin: '#e0b494', hair: '#3d2a1c', height: 0.98 },
   // NEW team (Royal Blue / Gold)
-  { id: 'new-3', team: 'NEW', x: 10.6, z: 0.9, yaw: -Math.PI / 2, pose: 'defend', skin: '#6b422b', height: 1.06 },
-  { id: 'new-11', team: 'NEW', x: 7.4, z: 3.1, yaw: -1.8, pose: 'defend', skin: '#c48f6c', height: 0.99 },
-  { id: 'new-21', team: 'NEW', x: 4.5, z: -2.9, yaw: -1.1, pose: 'sprint', skin: '#563321', height: 1.04 },
-  { id: 'new-8', team: 'NEW', x: -2.6, z: 2.8, yaw: -0.7, pose: 'defend', skin: '#dba986', height: 0.97 },
-  { id: 'new-34', team: 'NEW', x: 9.8, z: -2.4, yaw: -2.4, pose: 'watch', skin: '#8d5b3e', height: 1.07 },
+  { id: 'new-3',  number: '3',  team: 'NEW', x: 10.6, z: 0.9, yaw: -Math.PI / 2, pose: 'defend', skin: '#6b422b', hair: '#121010', headband: true, height: 1.06 },
+  { id: 'new-11', number: '11', team: 'NEW', x: 7.4, z: 3.1, yaw: -1.8, pose: 'defend', skin: '#c48f6c', hair: '#241914', height: 1.0 },
+  { id: 'new-21', number: '21', team: 'NEW', x: 4.5, z: -2.9, yaw: -1.1, pose: 'sprint', skin: '#563321', hair: '#151210', height: 1.04 },
+  { id: 'new-8',  number: '8',  team: 'NEW', x: -2.6, z: 2.8, yaw: -0.7, pose: 'defend', skin: '#dba986', hair: '#2f2015', height: 0.98 },
+  { id: 'new-34', number: '34', team: 'NEW', x: 9.8, z: -2.4, yaw: -2.4, pose: 'watch', skin: '#8d5b3e', hair: '#16110e', headband: true, height: 1.08 },
 ];
+
+const jerseyTexCache = new Map<string, THREE.CanvasTexture>();
+function getJerseyTexture(team: 'OLD' | 'NEW', num: string): THREE.CanvasTexture {
+  const key = `${team}-${num}`;
+  const cached = jerseyTexCache.get(key);
+  if (cached) return cached;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d')!;
+  const isOld = team === 'OLD';
+
+  // Jersey base + subtle vertical mesh weave gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, 160);
+  grad.addColorStop(0, isOld ? '#ffffff' : '#125cff');
+  grad.addColorStop(1, isOld ? '#e6ecf7' : '#0633b8');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 160);
+
+  // Side accent stripes
+  ctx.fillStyle = isOld ? '#e5252f' : '#ffcf4d';
+  ctx.fillRect(0, 0, 10, 160);
+  ctx.fillRect(118, 0, 10, 160);
+
+  // Collar trim
+  ctx.fillStyle = isOld ? '#0b4bff' : '#ffffff';
+  ctx.fillRect(36, 0, 56, 12);
+
+  // Team wordmark
+  ctx.fillStyle = isOld ? '#0b4bff' : '#ffcf4d';
+  ctx.font = 'bold 20px Impact, Arial Narrow, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(team, 64, 42);
+
+  // Crisp jersey number
+  ctx.fillStyle = isOld ? '#e5252f' : '#ffffff';
+  ctx.font = '900 72px Impact, Arial Narrow, sans-serif';
+  ctx.fillText(num, 64, 118);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  jerseyTexCache.set(key, tex);
+  return tex;
+}
 
 function createSteppedEllipticalRing(
   rxInner: number,
@@ -159,9 +208,14 @@ function HoopAssembly({
   return (
     <group>
       {/* Heavy padded stanchion base */}
-      <mesh position={[baseX, 0.85, 0]} castShadow>
+      <mesh position={[baseX, 0.85, 0]}>
         <boxGeometry args={[1.6, 1.7, 1.3]} />
-        <meshStandardMaterial color="#0b4bff" roughness={0.55} metalness={0.2} />
+        <meshStandardMaterial color="#0b4bff" roughness={0.5} metalness={0.22} />
+      </mesh>
+      {/* White accent stripe on stanchion */}
+      <mesh position={[baseX - dir * 0.81, 0.85, 0]}>
+        <boxGeometry args={[0.04, 1.3, 0.85]} />
+        <meshBasicMaterial color="#ffffff" />
       </mesh>
       {/* Vertical steel mast */}
       <mesh position={[baseX, 2.55, 0]}>
@@ -184,10 +238,15 @@ function HoopAssembly({
           <meshPhysicalMaterial
             color="#d8eeff"
             transparent
-            opacity={0.42}
+            opacity={0.44}
             roughness={0.08}
-            metalness={0.1}
+            metalness={0.12}
           />
+        </mesh>
+        {/* Shooter's inner square */}
+        <mesh position={[-dir * 0.032, -0.12, 0]}>
+          <boxGeometry args={[0.01, 0.45, 0.59]} />
+          <meshBasicMaterial color="#ff4b3a" wireframe />
         </mesh>
         {/* White perimeter frame */}
         <mesh position={[0, 0.525, 0]}>
@@ -224,9 +283,9 @@ function HoopAssembly({
           <meshStandardMaterial
             color="#ff5722"
             emissive="#ff3d00"
-            emissiveIntensity={0.35}
-            roughness={0.35}
-            metalness={0.5}
+            emissiveIntensity={0.45}
+            roughness={0.32}
+            metalness={0.55}
           />
         </mesh>
         {/* Braided white net cone */}
@@ -236,7 +295,7 @@ function HoopAssembly({
             color="#ffffff"
             wireframe
             transparent
-            opacity={0.78}
+            opacity={0.82}
           />
         </mesh>
       </group>
@@ -247,85 +306,238 @@ function HoopAssembly({
 function StylizedPlayer({
   config,
   dunkRef,
+  index,
 }: {
   config: PlayerConfig;
   dunkRef?: React.RefObject<THREE.Group>;
+  index: number;
 }) {
   const isOld = config.team === 'OLD';
   const jerseyColor = isOld ? '#f4f7ff' : '#0b4bff';
-  const trimColor = isOld ? '#ff3b30' : '#ffcf4d';
-  const shoeColor = isOld ? '#e02820' : '#ffffff';
+  const trimColor = isOld ? '#e5252f' : '#ffcf4d';
+  const shoeColor = isOld ? '#e5252f' : '#ffffff';
+  const sockColor = isOld ? '#ffffff' : '#0a2e8a';
 
-  const leftArmRot =
-    config.pose === 'dunker' ? -2.6 : config.pose === 'defend' ? -1.4 : -0.35;
-  const rightArmRot =
-    config.pose === 'dunker' ? -2.8 : config.pose === 'defend' ? -1.2 : 0.25;
+  const jerseyTex = useMemo(
+    () => getJerseyTexture(config.team, config.number),
+    [config.team, config.number]
+  );
+
+  const rootRef = useRef<THREE.Group>(null);
+  const leftArmRef = useRef<THREE.Group>(null);
+  const rightArmRef = useRef<THREE.Group>(null);
+  const bodyRef = useRef<THREE.Group>(null);
+  const shadowRef = useRef<THREE.Mesh>(null);
+
+  const isDunker = config.pose === 'dunker';
+  const refToUse = dunkRef ?? rootRef;
+
+  const baseLeftArm =
+    isDunker ? -2.75 : config.pose === 'defend' ? -1.55 : config.pose === 'dribble' ? -0.55 : -0.3;
+  const baseRightArm =
+    isDunker ? -2.95 : config.pose === 'defend' ? -1.35 : config.pose === 'dribble' ? -1.05 : 0.25;
+  const kneeBend =
+    config.pose === 'defend' ? 0.34 : config.pose === 'dribble' ? 0.26 : config.pose === 'sprint' ? 0.28 : 0.1;
+
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + index * 1.17;
+    if (bodyRef.current && !isDunker) {
+      if (config.pose === 'defend') {
+        bodyRef.current.position.x = Math.sin(t * 2.4) * 0.18;
+        bodyRef.current.position.y = Math.abs(Math.sin(t * 4.8)) * 0.04;
+      } else if (config.pose === 'dribble') {
+        bodyRef.current.position.y = -Math.abs(Math.sin(t * 4.6)) * 0.07;
+      } else if (config.pose === 'sprint') {
+        bodyRef.current.position.y = Math.abs(Math.sin(t * 5.2)) * 0.06;
+        bodyRef.current.rotation.x = 0.14;
+      } else {
+        bodyRef.current.position.y = Math.sin(t * 1.8) * 0.02;
+      }
+    }
+    if (rightArmRef.current && !isDunker) {
+      if (config.pose === 'dribble') {
+        rightArmRef.current.rotation.x = baseRightArm + Math.sin(t * 9.2) * 0.28;
+      } else if (config.pose === 'defend') {
+        rightArmRef.current.rotation.x = baseRightArm + Math.sin(t * 3.1) * 0.18;
+      } else if (config.pose === 'sprint') {
+        rightArmRef.current.rotation.x = Math.sin(t * 5.2) * 0.55;
+      }
+    }
+    if (leftArmRef.current && !isDunker) {
+      if (config.pose === 'defend') {
+        leftArmRef.current.rotation.x = baseLeftArm - Math.sin(t * 3.1) * 0.16;
+      } else if (config.pose === 'sprint') {
+        leftArmRef.current.rotation.x = -Math.sin(t * 5.2) * 0.55;
+      }
+    }
+  });
 
   return (
     <group
-      ref={dunkRef}
+      ref={refToUse}
       position={[config.x, 0, config.z]}
       rotation={[0, config.yaw, 0]}
       scale={[config.height, config.height, config.height]}
     >
-      {/* Legs / Sneakers */}
-      <mesh position={[-0.12, 0.42, 0]}>
-        <capsuleGeometry args={[0.075, 0.56, 4, 8]} />
-        <meshStandardMaterial color={config.skin} roughness={0.65} />
-      </mesh>
-      <mesh position={[0.12, 0.42, 0]}>
-        <capsuleGeometry args={[0.075, 0.56, 4, 8]} />
-        <meshStandardMaterial color={config.skin} roughness={0.65} />
-      </mesh>
-      <mesh position={[-0.12, 0.08, 0.06]}>
-        <boxGeometry args={[0.14, 0.14, 0.28]} />
-        <meshStandardMaterial color={shoeColor} roughness={0.45} />
-      </mesh>
-      <mesh position={[0.12, 0.08, 0.06]}>
-        <boxGeometry args={[0.14, 0.14, 0.28]} />
-        <meshStandardMaterial color={shoeColor} roughness={0.45} />
+      {/* Crisp grounded contact shadow disc (zero GPU shadow-map overhead!) */}
+      <mesh ref={shadowRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
+        <circleGeometry args={[0.42, 16]} />
+        <meshBasicMaterial color="#02050d" transparent opacity={0.42} depthWrite={false} />
       </mesh>
 
-      {/* Shorts */}
-      <mesh position={[0, 0.88, 0]}>
-        <boxGeometry args={[0.42, 0.34, 0.28]} />
-        <meshStandardMaterial color={jerseyColor} roughness={0.55} />
-      </mesh>
-      {/* Shorts accent stripe */}
-      <mesh position={[0, 0.76, 0]}>
-        <boxGeometry args={[0.43, 0.06, 0.29]} />
-        <meshStandardMaterial color={trimColor} roughness={0.45} />
-      </mesh>
+      <group ref={bodyRef}>
+        {/* Left Leg (upper thigh + bent lower shin + sock + pro sneaker) */}
+        <group position={[-0.13, 0.82, 0]} rotation={[kneeBend, 0, 0]}>
+          <mesh position={[0, -0.19, 0]}>
+            <capsuleGeometry args={[0.088, 0.24, 4, 8]} />
+            <meshStandardMaterial color={config.skin} roughness={0.62} />
+          </mesh>
+          <group position={[0, -0.38, 0]} rotation={[-kneeBend * 1.45, 0, 0]}>
+            <mesh position={[0, -0.18, 0]}>
+              <capsuleGeometry args={[0.068, 0.24, 4, 8]} />
+              <meshStandardMaterial color={config.skin} roughness={0.62} />
+            </mesh>
+            {/* Crew sock */}
+            <mesh position={[0, -0.32, 0]}>
+              <cylinderGeometry args={[0.065, 0.06, 0.16, 10]} />
+              <meshStandardMaterial color={sockColor} roughness={0.7} />
+            </mesh>
+            {/* Sneaker + sole */}
+            <mesh position={[0, -0.4, 0.06]}>
+              <boxGeometry args={[0.14, 0.11, 0.29]} />
+              <meshStandardMaterial color={shoeColor} roughness={0.38} />
+            </mesh>
+            <mesh position={[0, -0.455, 0.06]}>
+              <boxGeometry args={[0.15, 0.03, 0.31]} />
+              <meshBasicMaterial color="#f5f7ff" />
+            </mesh>
+          </group>
+        </group>
 
-      {/* Torso / Jersey */}
-      <mesh position={[0, 1.32, 0]}>
-        <boxGeometry args={[0.46, 0.58, 0.27]} />
-        <meshStandardMaterial color={jerseyColor} roughness={0.5} />
-      </mesh>
-      {/* Chest trim band */}
-      <mesh position={[0, 1.36, 0.14]}>
-        <boxGeometry args={[0.32, 0.14, 0.02]} />
-        <meshBasicMaterial color={trimColor} />
-      </mesh>
+        {/* Right Leg */}
+        <group position={[0.13, 0.82, 0]} rotation={[-kneeBend * 0.5, 0, 0]}>
+          <mesh position={[0, -0.19, 0]}>
+            <capsuleGeometry args={[0.088, 0.24, 4, 8]} />
+            <meshStandardMaterial color={config.skin} roughness={0.62} />
+          </mesh>
+          <group position={[0, -0.38, 0]} rotation={[kneeBend * 0.7, 0, 0]}>
+            <mesh position={[0, -0.18, 0]}>
+              <capsuleGeometry args={[0.068, 0.24, 4, 8]} />
+              <meshStandardMaterial color={config.skin} roughness={0.62} />
+            </mesh>
+            <mesh position={[0, -0.32, 0]}>
+              <cylinderGeometry args={[0.065, 0.06, 0.16, 10]} />
+              <meshStandardMaterial color={sockColor} roughness={0.7} />
+            </mesh>
+            <mesh position={[0, -0.4, 0.06]}>
+              <boxGeometry args={[0.14, 0.11, 0.29]} />
+              <meshStandardMaterial color={shoeColor} roughness={0.38} />
+            </mesh>
+            <mesh position={[0, -0.455, 0.06]}>
+              <boxGeometry args={[0.15, 0.03, 0.31]} />
+              <meshBasicMaterial color="#f5f7ff" />
+            </mesh>
+          </group>
+        </group>
 
-      {/* Head */}
-      <mesh position={[0, 1.78, 0]}>
-        <sphereGeometry args={[0.16, 12, 12]} />
-        <meshStandardMaterial color={config.skin} roughness={0.6} />
-      </mesh>
-
-      {/* Arms */}
-      <group position={[-0.31, 1.54, 0]} rotation={[leftArmRot, 0, 0.16]}>
-        <mesh position={[0, -0.26, 0]}>
-          <capsuleGeometry args={[0.06, 0.44, 4, 8]} />
-          <meshStandardMaterial color={config.skin} roughness={0.65} />
+        {/* Shorts with tapered waist + team accent stripe */}
+        <mesh position={[0, 0.88, 0]}>
+          <boxGeometry args={[0.44, 0.34, 0.29]} />
+          <meshStandardMaterial color={jerseyColor} roughness={0.5} />
         </mesh>
-      </group>
-      <group position={[0.31, 1.54, 0]} rotation={[rightArmRot, 0, -0.16]}>
-        <mesh position={[0, -0.26, 0]}>
-          <capsuleGeometry args={[0.06, 0.44, 4, 8]} />
-          <meshStandardMaterial color={config.skin} roughness={0.65} />
+        <mesh position={[0, 0.74, 0]}>
+          <boxGeometry args={[0.45, 0.055, 0.3]} />
+          <meshStandardMaterial color={trimColor} roughness={0.42} />
         </mesh>
+        <mesh position={[0, 1.03, 0]}>
+          <boxGeometry args={[0.42, 0.045, 0.28]} />
+          <meshStandardMaterial color={trimColor} roughness={0.42} />
+        </mesh>
+
+        {/* Athletic V-tapered Torso / Jersey with front & back number texture */}
+        <mesh position={[0, 1.34, 0]}>
+          <boxGeometry args={[0.5, 0.58, 0.28]} />
+          <meshStandardMaterial color={jerseyColor} roughness={0.46} />
+        </mesh>
+        <mesh position={[0, 1.34, 0.146]}>
+          <planeGeometry args={[0.46, 0.54]} />
+          <meshStandardMaterial map={jerseyTex} roughness={0.45} />
+        </mesh>
+        <mesh position={[0, 1.34, -0.146]} rotation={[0, Math.PI, 0]}>
+          <planeGeometry args={[0.46, 0.54]} />
+          <meshStandardMaterial map={jerseyTex} roughness={0.45} />
+        </mesh>
+
+        {/* Sculpted shoulders */}
+        <mesh position={[-0.27, 1.56, 0]}>
+          <sphereGeometry args={[0.1, 10, 10]} />
+          <meshStandardMaterial color={config.skin} roughness={0.62} />
+        </mesh>
+        <mesh position={[0.27, 1.56, 0]}>
+          <sphereGeometry args={[0.1, 10, 10]} />
+          <meshStandardMaterial color={config.skin} roughness={0.62} />
+        </mesh>
+
+        {/* Neck + Head + Hair + optional Headband */}
+        <mesh position={[0, 1.66, 0]}>
+          <cylinderGeometry args={[0.068, 0.08, 0.14, 10]} />
+          <meshStandardMaterial color={config.skin} roughness={0.6} />
+        </mesh>
+        <group position={[0, 1.82, 0]}>
+          <mesh>
+            <sphereGeometry args={[0.155, 14, 14]} />
+            <meshStandardMaterial color={config.skin} roughness={0.58} />
+          </mesh>
+          {/* Hair cap */}
+          <mesh position={[0, 0.06, -0.02]}>
+            <sphereGeometry args={[0.148, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
+            <meshStandardMaterial color={config.hair} roughness={0.85} />
+          </mesh>
+          {/* Optional team headband */}
+          {config.headband && (
+            <mesh position={[0, 0.055, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.152, 0.022, 8, 20]} />
+              <meshStandardMaterial color={trimColor} roughness={0.55} />
+            </mesh>
+          )}
+        </group>
+
+        {/* Articulated Left Arm */}
+        <group ref={leftArmRef} position={[-0.31, 1.55, 0]} rotation={[baseLeftArm, 0, 0.18]}>
+          <mesh position={[0, -0.15, 0]}>
+            <capsuleGeometry args={[0.06, 0.2, 4, 8]} />
+            <meshStandardMaterial color={config.skin} roughness={0.62} />
+          </mesh>
+          <group position={[0, -0.28, 0]} rotation={[-0.45, 0, 0]}>
+            <mesh position={[0, -0.15, 0]}>
+              <capsuleGeometry args={[0.05, 0.22, 4, 8]} />
+              <meshStandardMaterial color={config.skin} roughness={0.62} />
+            </mesh>
+            {/* Hand */}
+            <mesh position={[0, -0.28, 0]}>
+              <sphereGeometry args={[0.052, 8, 8]} />
+              <meshStandardMaterial color={config.skin} roughness={0.6} />
+            </mesh>
+          </group>
+        </group>
+
+        {/* Articulated Right Arm */}
+        <group ref={rightArmRef} position={[0.31, 1.55, 0]} rotation={[baseRightArm, 0, -0.18]}>
+          <mesh position={[0, -0.15, 0]}>
+            <capsuleGeometry args={[0.06, 0.2, 4, 8]} />
+            <meshStandardMaterial color={config.skin} roughness={0.62} />
+          </mesh>
+          <group position={[0, -0.28, 0]} rotation={[-0.5, 0, 0]}>
+            <mesh position={[0, -0.15, 0]}>
+              <capsuleGeometry args={[0.05, 0.22, 4, 8]} />
+              <meshStandardMaterial color={config.skin} roughness={0.62} />
+            </mesh>
+            <mesh position={[0, -0.28, 0]}>
+              <sphereGeometry args={[0.052, 8, 8]} />
+              <meshStandardMaterial color={config.skin} roughness={0.6} />
+            </mesh>
+          </group>
+        </group>
       </group>
     </group>
   );
@@ -500,8 +712,9 @@ export function StadiumBowl({
         dunkerRef.current.rotation.set(0, Math.PI / 2, 0);
       }
       if (ballRef.current) {
-        // Gentle live dribble right near #23
-        ballRef.current.position.set(6.75, 0.85, 0.72);
+        // Live rhythmic dribble near #23
+        const bounce = Math.abs(Math.sin(performance.now() * 0.0052));
+        ballRef.current.position.set(6.75, 0.16 + bounce * 0.92, 0.72);
       }
       if (eastRimRef.current) {
         eastRimRef.current.rotation.z = 0;
@@ -525,13 +738,31 @@ export function StadiumBowl({
   return (
     <group>
       {/* Brightly lit hardwood basketball court + electric blue apron */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
         <planeGeometry args={[APRON_LENGTH, APRON_WIDTH]} />
         <meshStandardMaterial
           map={courtTex}
-          roughness={0.26}
-          metalness={0.08}
+          roughness={0.22}
+          metalness={0.12}
         />
+      </mesh>
+
+      {/* Glowing perimeter LED strips framing the electric-blue court apron */}
+      <mesh position={[0, 0.06, -APRON_WIDTH * 0.5]}>
+        <boxGeometry args={[APRON_LENGTH, 0.12, 0.12]} />
+        <meshBasicMaterial color="#38bdf8" />
+      </mesh>
+      <mesh position={[0, 0.06, APRON_WIDTH * 0.5]}>
+        <boxGeometry args={[APRON_LENGTH, 0.12, 0.12]} />
+        <meshBasicMaterial color="#38bdf8" />
+      </mesh>
+      <mesh position={[-APRON_LENGTH * 0.5, 0.06, 0]}>
+        <boxGeometry args={[0.12, 0.12, APRON_WIDTH]} />
+        <meshBasicMaterial color="#e5252f" />
+      </mesh>
+      <mesh position={[APRON_LENGTH * 0.5, 0.06, 0]}>
+        <boxGeometry args={[0.12, 0.12, APRON_WIDTH]} />
+        <meshBasicMaterial color="#0b4bff" />
       </mesh>
 
       {/* Dark arena floor deck surrounding the apron beneath lower bowl */}
@@ -567,11 +798,12 @@ export function StadiumBowl({
         </mesh>
       </group>
 
-      {/* 10 articulated stylized low-poly basketball players */}
-      {PLAYERS.map((p) => (
+      {/* 10 articulated athletic basketball players with live animations & jersey numbers */}
+      {PLAYERS.map((p, idx) => (
         <StylizedPlayer
           key={p.id}
           config={p}
+          index={idx}
           dunkRef={p.pose === 'dunker' ? dunkerRef : undefined}
         />
       ))}
