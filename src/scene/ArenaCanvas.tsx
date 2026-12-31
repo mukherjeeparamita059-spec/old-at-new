@@ -22,7 +22,7 @@ export interface ArenaCanvasProps {
   onSeatClick: (seat: SeatRecord) => void;
   onOrbitProgress?: (progress: number) => void;
   onStageAdvance?: (nextStage: AppStage) => void;
-  onWebGLUnavailable?: () => void;
+  onWebGLUnavailable?: (reason?: string) => void;
 }
 
 const ORBIT_DURATION = 3.8; // seconds
@@ -413,10 +413,10 @@ function SceneController({
 }
 
 class CanvasErrorBoundary extends React.Component<
-  { children: React.ReactNode; onError?: () => void },
+  { children: React.ReactNode; onError?: (reason?: string) => void },
   { hasError: boolean }
 > {
-  constructor(props: { children: React.ReactNode; onError?: () => void }) {
+  constructor(props: { children: React.ReactNode; onError?: (reason?: string) => void }) {
     super(props);
     this.state = { hasError: false };
   }
@@ -425,8 +425,9 @@ class CanvasErrorBoundary extends React.Component<
     return { hasError: true };
   }
 
-  componentDidCatch() {
-    this.props.onError?.();
+  componentDidCatch(error: Error) {
+    console.error('[OLD AT NEW] 3D scene error:', error);
+    this.props.onError?.(`3D renderer error: ${error?.message || 'Unknown error'}`);
   }
 
   render() {
@@ -438,40 +439,26 @@ class CanvasErrorBoundary extends React.Component<
 export function ArenaCanvas(props: ArenaCanvasProps) {
   const { onWebGLUnavailable } = props;
 
-  // Quick WebGL capability pre-check
-  useEffect(() => {
-    try {
-      const canvas = document.createElement('canvas');
-      const gl =
-        canvas.getContext('webgl2') ||
-        canvas.getContext('webgl') ||
-        canvas.getContext('experimental-webgl');
-      if (!gl) {
-        onWebGLUnavailable?.();
-      }
-    } catch {
-      onWebGLUnavailable?.();
-    }
-  }, [onWebGLUnavailable]);
-
   return (
     <div className="fixed inset-0 h-full w-full bg-[#01030b]">
-      <CanvasErrorBoundary onError={onWebGLUnavailable}>
+      <CanvasErrorBoundary onError={(reason) => onWebGLUnavailable?.(reason)}>
         <Canvas
           shadows
-          dpr={[1, 2]}
+          dpr={[1, 1.5]}
           camera={{ position: [-42, 42, 132], fov: 44, near: 0.25, far: 900 }}
           gl={{
             antialias: true,
-            powerPreference: 'high-performance',
+            powerPreference: 'default',
             alpha: false,
+            failIfMajorPerformanceCaveat: false,
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.08,
           }}
           onCreated={({ gl }) => {
             const handleLost = (e: Event) => {
               e.preventDefault();
-              onWebGLUnavailable?.();
+              console.warn('[OLD AT NEW] WebGL context lost');
+              onWebGLUnavailable?.('WebGL context was lost by the browser.');
             };
             gl.domElement.addEventListener('webglcontextlost', handleLost, false);
           }}

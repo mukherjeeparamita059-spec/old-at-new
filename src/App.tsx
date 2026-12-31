@@ -50,6 +50,7 @@ export default function App() {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [reservation, setReservation] = useState<ReservationResponse | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
+  const [webglError, setWebglError] = useState<string | undefined>(undefined);
   const [fallbackDismissed, setFallbackDismissed] = useState<boolean>(false);
 
   const dunkTimerRef = useRef<number | null>(null);
@@ -328,7 +329,10 @@ export default function App() {
             onSeatClick={handleSeatClick}
             onOrbitProgress={setOrbitProgress}
             onStageAdvance={handleStageAdvance}
-            onWebGLUnavailable={() => setWebglUnavailable(true)}
+            onWebGLUnavailable={(reason) => {
+              setWebglError(reason);
+              setWebglUnavailable(true);
+            }}
           />
         </div>
       )}
@@ -356,6 +360,7 @@ export default function App() {
       {webglUnavailable && !fallbackDismissed && stage !== 'ticket' && stage !== 'checkout' && (
         <div className="relative z-40 w-full h-full">
           <WebGLFallback
+            message={webglError}
             onContinue={() => {
               setFallbackDismissed(true);
               setStage('section');
