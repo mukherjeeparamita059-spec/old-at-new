@@ -3,9 +3,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import QRCode from 'qrcode';
 import {
   ArrowLeft,
+  Bell,
   Check,
   Copy,
   Loader2,
+  MessageSquare,
   Printer,
   RotateCcw,
   ShieldCheck,
@@ -208,6 +210,8 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
 }) => {
   const [holderName, setHolderName] = useState('');
   const [holderEmail, setHolderEmail] = useState('');
+  const [holderPhone, setHolderPhone] = useState('');
+  const [pushToast, setPushToast] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -342,8 +346,52 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
       }
     }
 
+    // Request browser notification permission right on user submit gesture
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+
     onConfirmBooking({ holderName: cleanName, holderEmail: cleanEmail });
   };
+
+  const buildConfirmationText = (res: ReservationResponse) => {
+    const lines = [
+      `OLD AT NEW · PARQUET — BOOKING CONFIRMED`,
+      `Ticket ID: ${res.ticketId}`,
+      `Holder: ${res.holderName}`,
+      `Email: ${res.holderEmail}`,
+    ];
+    if (holderPhone.trim()) lines.push(`Mobile: ${holderPhone.trim()}`);
+    lines.push(
+      `Seat: SEC ${res.sectionId} | ROW ${res.row} | SEAT ${res.seatNumber} | GATE ${res.gate}`,
+      `Edition: ${res.edition.toUpperCase()}${res.edition === 'collector' ? ` (${collectorSerialLabel})` : ''}`,
+      `Event: ${EVENT_META.date} · ${EVENT_META.time}`,
+      `Issued: ${formattedDeviceDateTime}`,
+      `Total Paid: ${formatINR(res.totalPrice)}`
+    );
+    return lines.join('\n');
+  };
+
+  // Dispatch Push Notification + in-app alert banner whenever a reservation completes
+  useEffect(() => {
+    if (!reservation) {
+      setPushToast(null);
+      return;
+    }
+    const summary = `${reservation.holderName} · ${reservation.ticketId} · SEC ${reservation.sectionId} ROW ${reservation.row} SEAT ${reservation.seatNumber} · ${formatINR(reservation.totalPrice)}${holderPhone.trim() ? ` · Sent to ${holderPhone.trim()}` : ''}`;
+    setPushToast(summary);
+
+    try {
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification('OLD AT NEW · Ticket Confirmed!', {
+          body: buildConfirmationText(reservation),
+        });
+      }
+    } catch {
+      // Notification API unsupported or blocked in iframe
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reservation?.ticketId]);
 
   const handleCopyTicketId = async () => {
     if (!reservation?.ticketId) return;
@@ -366,6 +414,40 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
 
   return (
     <div className="fixed inset-0 z-30 overflow-y-auto overflow-x-hidden bg-gradient-to-br from-[#051646]/94 via-[#08277a]/90 to-[#041033]/96 backdrop-blur-sm">
+      {/* Live Push Notification Toast Banner when booking completes */}
+      <AnimatePresence>
+        {pushToast && (
+          <motion.div
+            initial={{ opacity: 0, y: -32 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -24 }}
+            className="fixed left-1/2 top-4 z-50 w-[92%] max-w-lg -translate-x-1/2 rounded-xl border border-emerald-400/55 bg-[#06142e]/95 p-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.75)] backdrop-blur-xl print:hidden"
+            role="status"
+          >
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300">
+                <Bell className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-emerald-300">
+                  TICKET NOTIFICATION DISPATCHED
+                </div>
+                <p className="mt-0.5 text-xs leading-snug text-white">
+                  {pushToast}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPushToast(null)}
+                className="font-mono text-[10px] text-slate-400 hover:text-white"
+                aria-label="Dismiss notification"
+              >
+                ✕
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {/* Giant faint OLD AT NEW display watermark spanning the background */}
       <div className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden">
         <span className="font-display text-[22vw] uppercase leading-none tracking-[-0.02em] text-white/[0.04] whitespace-nowrap">
@@ -716,11 +798,34 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                     </div>
                   </div>
 
-                  <div className="mt-1 flex flex-col gap-2.5">
+                  <div className="mt-1 flex flex-col gap-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <a
+                        href={`https://wa.me/${holderPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                          buildConfirmationText(reservation)
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-center gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-200 transition hover:bg-emerald-500/35 hover:text-white"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        <span>WHATSAPP</span>
+                      </a>
+                      <a
+                        href={`sms:${holderPhone.replace(/[^0-9+]/g, '')}?body=${encodeURIComponent(
+                          buildConfirmationText(reservation)
+                        )}`}
+                        className="flex items-center justify-center gap-1.5 rounded-lg border border-sky-400/45 bg-sky-500/20 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-sky-200 transition hover:bg-sky-500/35 hover:text-white"
+                      >
+                        <Bell className="h-3.5 w-3.5" />
+                        <span>SEND SMS</span>
+                      </a>
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#74a6ff] bg-[#0b4bff] px-4 py-3 font-condensed text-sm font-extrabold uppercase tracking-[0.16em] text-white shadow-[0_0_24px_rgba(11,75,255,0.55)] transition hover:bg-[#1964ff] active:scale-[0.98]"
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#74a6ff] bg-[#0b4bff] px-4 py-2.5 font-condensed text-sm font-extrabold uppercase tracking-[0.16em] text-white shadow-[0_0_24px_rgba(11,75,255,0.55)] transition hover:bg-[#1964ff] active:scale-[0.98]"
                     >
                       <Printer className="h-4 w-4" />
                       <span>PRINT TICKET</span>
@@ -729,7 +834,7 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                     <button
                       type="button"
                       onClick={onBookAnother}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/[0.05] px-4 py-2.5 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-slate-200 transition hover:border-white/40 hover:bg-white/[0.1] hover:text-white active:scale-[0.98]"
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/[0.05] px-4 py-2 font-condensed text-xs font-bold uppercase tracking-[0.16em] text-slate-200 transition hover:border-white/40 hover:bg-white/[0.1] hover:text-white active:scale-[0.98]"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>BOOK ANOTHER SEAT</span>

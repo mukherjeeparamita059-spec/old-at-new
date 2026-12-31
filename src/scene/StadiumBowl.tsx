@@ -963,13 +963,13 @@ export function StadiumBowl({
         </group>
       ))}
 
-      {/* Hanging 4-sided center-court jumbotron scoreboard */}
-      <group position={[0, 14.2, 0]}>
+      {/* Hanging 4-sided center-court jumbotron scoreboard (raised cleanly above lower-bowl sightlines) */}
+      <group position={[0, 16.8, 0]}>
         {/* Suspension cables */}
         {[-3.4, 3.4].map((cx) =>
           [-1.8, 1.8].map((cz) => (
-            <mesh key={`${cx}-${cz}`} position={[cx, 4.4, cz]}>
-              <cylinderGeometry args={[0.04, 0.04, 6.2, 6]} />
+            <mesh key={`${cx}-${cz}`} position={[cx, 3.4, cz]}>
+              <cylinderGeometry args={[0.04, 0.04, 4.4, 6]} />
               <meshBasicMaterial color="#8fa5c8" />
             </mesh>
           ))

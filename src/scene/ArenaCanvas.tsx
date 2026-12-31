@@ -290,9 +290,10 @@ function SceneController({
     if (stage === 'section') {
       tmpTarget.set(...sectionPose.target);
       tmpPos.set(...sectionPose.pos);
-      // Scale distance from section target by sectionZoom (>1 zooms out so every lower row A–J is visible)
+      // Scale distance from section target by sectionZoom (>1 zooms out while staying cleanly BELOW the scoreboard)
       tmpDir.copy(tmpPos).sub(tmpTarget).multiplyScalar(sectionZoom);
       tmpPos.copy(tmpTarget).add(tmpDir);
+      tmpPos.y = Math.min(tmpPos.y, 11.4);
       const lerpAmt = 1 - Math.exp(-4.8 * dt);
       camera.position.lerp(tmpPos, lerpAmt);
       if (controlsRef.current) {

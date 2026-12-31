@@ -59,13 +59,14 @@ export function getSeatWorldPosition(
 ): { x: number; y: number; z: number; angle: number; lookAtX: number; lookAtY: number; lookAtZ: number } {
   const section = getSectionById(sectionId);
   const tRow = rowIndex / Math.max(1, ARENA_ROWS.length - 1); // 0 = front (A), 1 = back (J)
-  const usableArc = section.arcSpanRad * 0.80; // leave crisp stair aisles on left/right
+  const t = 0.08 + tRow * 0.80; // Exact bowl surface parameter
+  const usableArc = section.arcSpanRad * 0.78; // leave crisp stair aisles on left/right
   const tSeat = (seatNumber - 1) / Math.max(1, SEATS_PER_ROW - 1) - 0.5; // -0.5..+0.5
   const angle = section.angleRad + tSeat * usableArc;
 
-  const rx = LOWER_RX_INNER + tRow * (LOWER_RX_OUTER - LOWER_RX_INNER - 1.2);
-  const rz = LOWER_RZ_INNER + tRow * (LOWER_RZ_OUTER - LOWER_RZ_INNER - 1.2);
-  const y = LOWER_Y_BASE + tRow * (LOWER_Y_TOP - LOWER_Y_BASE);
+  const rx = LOWER_RX_INNER + t * (LOWER_RX_OUTER - LOWER_RX_INNER);
+  const rz = LOWER_RZ_INNER + t * (LOWER_RZ_OUTER - LOWER_RZ_INNER);
+  const y = LOWER_Y_BASE + t * (LOWER_Y_TOP - LOWER_Y_BASE);
 
   const x = Math.cos(angle) * rx;
   const z = Math.sin(angle) * rz;
@@ -86,20 +87,21 @@ export function getSectionCameraPose(sectionId: string): {
   target: [number, number, number];
 } {
   const section = getSectionById(sectionId);
-  const midRx = (LOWER_RX_INNER + LOWER_RX_OUTER) * 0.50;
-  const midRz = (LOWER_RZ_INNER + LOWER_RZ_OUTER) * 0.50;
+  const midRx = (LOWER_RX_INNER + LOWER_RX_OUTER) * 0.48;
+  const midRz = (LOWER_RZ_INNER + LOWER_RZ_OUTER) * 0.48;
   const tx = Math.cos(section.angleRad) * midRx;
   const tz = Math.sin(section.angleRad) * midRz;
-  const ty = (LOWER_Y_BASE + LOWER_Y_TOP) * 0.48;
+  const ty = (LOWER_Y_BASE + LOWER_Y_TOP) * 0.46;
 
-  // Position camera across court from the section so EVERY row (A–J) and seat (1–16) is visible
-  const camRx = -LOWER_RX_INNER * 0.42;
-  const camRz = -LOWER_RZ_INNER * 0.42;
+  // Position camera strictly INSIDE the court and BELOW the hanging scoreboard (y < 11m)
+  // so the LED board NEVER sits between the camera and the lower-bowl seats.
+  const camRx = LOWER_RX_INNER * 0.18;
+  const camRz = LOWER_RZ_INNER * 0.18;
   const cx = Math.cos(section.angleRad) * camRx;
   const cz = Math.sin(section.angleRad) * camRz;
-  const cy = ty + 8.6;
+  const cy = ty + 3.8;
 
-  return { pos: [cx, cy, cz], target: [tx, ty - 0.6, tz] };
+  return { pos: [cx, cy, cz], target: [tx, ty - 0.3, tz] };
 }
 
 /**

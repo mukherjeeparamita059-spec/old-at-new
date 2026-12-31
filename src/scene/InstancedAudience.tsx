@@ -117,13 +117,13 @@ export function InstancedAudience({
     const lower: CrowdPerson[] = [];
     const upper: CrowdPerson[] = [];
 
-    // Lower bowl crowd tied to real section IDs so we can clear the focused section cleanly
+    // Lower bowl crowd — use unified slope parameter t so rx, rz, and y sit 100% flush on the bowl
     for (const sec of BASE_SECTIONS) {
       for (let r = 0; r < ARENA_ROWS.length; r++) {
-        const tRow = r / Math.max(1, ARENA_ROWS.length - 1);
-        const rx = LOWER_RX_INNER + 0.9 + tRow * (LOWER_RX_OUTER - LOWER_RX_INNER - 2.8);
-        const rz = LOWER_RZ_INNER + 0.9 + tRow * (LOWER_RZ_OUTER - LOWER_RZ_INNER - 2.8);
-        const y = LOWER_Y_BASE + tRow * (LOWER_Y_TOP - LOWER_Y_BASE) - 0.14;
+        const t = 0.08 + (r / Math.max(1, ARENA_ROWS.length - 1)) * 0.80;
+        const rx = LOWER_RX_INNER + t * (LOWER_RX_OUTER - LOWER_RX_INNER);
+        const rz = LOWER_RZ_INNER + t * (LOWER_RZ_OUTER - LOWER_RZ_INNER);
+        const y = LOWER_Y_BASE + t * (LOWER_Y_TOP - LOWER_Y_BASE);
 
         for (let s = 1; s <= 16; s++) {
           // Leave ~14% natural empty seats for realism
@@ -131,14 +131,14 @@ export function InstancedAudience({
           const usableArc = sec.arcSpanRad * 0.78;
           const tSeat = (s - 1) / 15 - 0.5;
           const angle = sec.angleRad + tSeat * usableArc + (rand() - 0.5) * 0.012;
-          const x = Math.cos(angle) * (rx + (rand() - 0.5) * 0.16);
-          const z = Math.sin(angle) * (rz + (rand() - 0.5) * 0.16);
+          const x = Math.cos(angle) * rx;
+          const z = Math.sin(angle) * rz;
           lower.push({
             x,
             y,
             z,
             yaw: -angle + Math.PI / 2 + (rand() - 0.5) * 0.25,
-            scale: 0.86 + rand() * 0.2,
+            scale: 0.86 + rand() * 0.18,
             shirtColor: FAN_COLORS[Math.floor(rand() * FAN_COLORS.length)],
             skinColor: SKIN_COLORS[Math.floor(rand() * SKIN_COLORS.length)],
             sectionId: sec.id,
@@ -148,22 +148,22 @@ export function InstancedAudience({
       }
     }
 
-    // Upper bowl crowd (strictly clamped inside upper bowl so zero fans poke past the rim)
+    // Upper bowl crowd — use unified slope parameter t so EVERY upper fan sits flush on the bowl
     for (let r = 0; r < 7; r++) {
-      const tRow = r / 6;
-      const rx = UPPER_RX_INNER + 1.4 + tRow * (UPPER_RX_OUTER - UPPER_RX_INNER - 4.0);
-      const rz = UPPER_RZ_INNER + 1.4 + tRow * (UPPER_RZ_OUTER - UPPER_RZ_INNER - 4.0);
-      const y = UPPER_Y_BASE + tRow * (UPPER_Y_TOP - UPPER_Y_BASE) - 0.22;
+      const t = 0.10 + (r / 6) * 0.74;
+      const rx = UPPER_RX_INNER + t * (UPPER_RX_OUTER - UPPER_RX_INNER);
+      const rz = UPPER_RZ_INNER + t * (UPPER_RZ_OUTER - UPPER_RZ_INNER);
+      const y = UPPER_Y_BASE + t * (UPPER_Y_TOP - UPPER_Y_BASE);
       const count = 128;
       for (let i = 0; i < count; i++) {
         if (rand() < 0.14) continue;
-        const a = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.02;
+        const a = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.018;
         upper.push({
           x: Math.cos(a) * rx,
           y,
           z: Math.sin(a) * rz,
           yaw: -a + Math.PI / 2 + (rand() - 0.5) * 0.28,
-          scale: 0.82 + rand() * 0.2,
+          scale: 0.82 + rand() * 0.18,
           shirtColor: FAN_COLORS[Math.floor(rand() * FAN_COLORS.length)],
           skinColor: SKIN_COLORS[Math.floor(rand() * SKIN_COLORS.length)],
           sectionId: null,
