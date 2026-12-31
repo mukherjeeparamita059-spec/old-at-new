@@ -53,6 +53,9 @@ function SceneController({
   const stageTimeRef = useRef(0);
   const advancedStageRef = useRef<AppStage | null>(null);
   const lastProgressSentRef = useRef(-1);
+  const lastEarthOpRef = useRef(1);
+  const lastCityOpRef = useRef(0);
+  const lastRoofOpenRef = useRef(0);
 
   const [cityRoofOpen, setCityRoofOpen] = useState(0);
   const [earthOpacity, setEarthOpacity] = useState(stage === 'orbit' ? 1 : 0);
@@ -65,14 +68,23 @@ function SceneController({
     lastProgressSentRef.current = -1;
 
     if (stage === 'orbit') {
+      lastEarthOpRef.current = 1;
+      lastCityOpRef.current = 0;
+      lastRoofOpenRef.current = 0;
       setEarthOpacity(1);
       setCityOpacity(0);
       setCityRoofOpen(0);
     } else if (stage === 'city') {
+      lastEarthOpRef.current = 0.15;
+      lastCityOpRef.current = 1;
+      lastRoofOpenRef.current = 0;
       setEarthOpacity(0.15);
       setCityOpacity(1);
       setCityRoofOpen(0);
     } else {
+      lastEarthOpRef.current = 0;
+      lastCityOpRef.current = 0;
+      lastRoofOpenRef.current = 1;
       setEarthOpacity(0);
       setCityOpacity(0);
       setCityRoofOpen(1);
@@ -196,14 +208,17 @@ function SceneController({
         persp.updateProjectionMatrix();
       }
 
-      if (Math.abs(p - lastProgressSentRef.current) > 0.015 || p === 1) {
+      if (Math.abs(p - lastProgressSentRef.current) > 0.04 || p === 1) {
         lastProgressSentRef.current = p;
         onOrbitProgress?.(p * 0.52);
       }
 
       if (p > 0.72) {
-        const fade = (p - 0.72) / 0.28;
-        setEarthOpacity(1 - fade * 0.85);
+        const nextEarthOp = 1 - ((p - 0.72) / 0.28) * 0.85;
+        if (Math.abs(nextEarthOp - lastEarthOpRef.current) > 0.08 || p === 1) {
+          lastEarthOpRef.current = nextEarthOp;
+          setEarthOpacity(nextEarthOp);
+        }
       }
 
       if (p >= 1 && advancedStageRef.current !== 'city') {
@@ -231,12 +246,19 @@ function SceneController({
         persp.updateProjectionMatrix();
       }
 
-      // Roof splits open smoothly during the final 45% of the dive
+      // Roof splits open smoothly during the final 45% of the dive (throttled state updates)
       const openProgress = THREE.MathUtils.clamp((p - 0.52) / 0.44, 0, 1);
-      setCityRoofOpen(openProgress);
-      setCityOpacity(1 - openProgress * 0.7);
+      if (Math.abs(openProgress - lastRoofOpenRef.current) > 0.06 || p === 1) {
+        lastRoofOpenRef.current = openProgress;
+        setCityRoofOpen(openProgress);
+      }
+      const nextCityOp = 1 - openProgress * 0.7;
+      if (Math.abs(nextCityOp - lastCityOpRef.current) > 0.08 || p === 1) {
+        lastCityOpRef.current = nextCityOp;
+        setCityOpacity(nextCityOp);
+      }
 
-      if (Math.abs(p - lastProgressSentRef.current) > 0.015 || p === 1) {
+      if (Math.abs(p - lastProgressSentRef.current) > 0.04 || p === 1) {
         lastProgressSentRef.current = p;
         onOrbitProgress?.(0.52 + p * 0.48);
       }
@@ -359,19 +381,18 @@ function SceneController({
         position={[18, 38, 22]}
         intensity={stage === 'orbit' ? 0.8 : 1.75}
         color="#fff6e8"
-        castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
       />
       <pointLight position={[0, 14, 0]} intensity={1.8} distance={56} color="#ffffff" />
       <pointLight position={[12, 8, 0]} intensity={1.2} distance={32} color="#66a6ff" />
       <pointLight position={[-12, 8, 0]} intensity={1.1} distance={32} color="#ff7f70" />
 
-      {/* 1. Earth Orbit Scene */}
-      <EarthOrbitScene visible={showEarth} opacity={earthOpacity} />
+      {/* 1. Earth Orbit Scene (mounted only while visible to keep mobile VRAM low) */}
+      {showEarth && <EarthOrbitScene visible opacity={earthOpacity} />}
 
-      {/* 2. Night City + Splitting PARQUET Roof */}
-      <NightCityScene visible={showCity} roofOpen={cityRoofOpen} cityOpacity={cityOpacity} />
+      {/* 2. Night City + Splitting PARQUET Roof (mounted only while visible) */}
+      {showCity && (
+        <NightCityScene visible roofOpen={cityRoofOpen} cityOpacity={cityOpacity} />
+      )}
 
       {/* 3. Interior Stadium Bowl + Court + Players + Audience */}
       {showArena && (
@@ -438,18 +459,28 @@ class CanvasErrorBoundary extends React.Component<
 
 export function ArenaCanvas(props: ArenaCanvasProps) {
   const { onWebGLUnavailable } = props;
+  const lostTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (lostTimerRef.current !== null) {
+        window.clearTimeout(lostTimerRef.current);
+      }
+    };
+  }, []);
 
   return (
     <div className="fixed inset-0 h-full w-full bg-[#01030b]">
       <CanvasErrorBoundary onError={(reason) => onWebGLUnavailable?.(reason)}>
         <Canvas
-          shadows
+          shadows={false}
           dpr={[1, 1.5]}
           camera={{ position: [-42, 42, 132], fov: 44, near: 0.25, far: 900 }}
           gl={{
-            antialias: true,
+            antialias: false,
             powerPreference: 'default',
             alpha: false,
+            preserveDrawingBuffer: false,
             failIfMajorPerformanceCaveat: false,
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.08,
@@ -457,10 +488,21 @@ export function ArenaCanvas(props: ArenaCanvasProps) {
           onCreated={({ gl }) => {
             const handleLost = (e: Event) => {
               e.preventDefault();
-              console.warn('[OLD AT NEW] WebGL context lost');
-              onWebGLUnavailable?.('WebGL context was lost by the browser.');
+              console.warn('[OLD AT NEW] WebGL context lost — waiting for restore');
+              if (lostTimerRef.current !== null) window.clearTimeout(lostTimerRef.current);
+              lostTimerRef.current = window.setTimeout(() => {
+                onWebGLUnavailable?.('WebGL context was lost by the browser.');
+              }, 1600);
+            };
+            const handleRestored = () => {
+              console.info('[OLD AT NEW] WebGL context restored');
+              if (lostTimerRef.current !== null) {
+                window.clearTimeout(lostTimerRef.current);
+                lostTimerRef.current = null;
+              }
             };
             gl.domElement.addEventListener('webglcontextlost', handleLost, false);
+            gl.domElement.addEventListener('webglcontextrestored', handleRestored, false);
           }}
         >
           <SceneController {...props} />
