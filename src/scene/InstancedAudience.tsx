@@ -1,0 +1,531 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import type { AppStage, SeatRecord } from '../types/arena';
+import {
+  ARENA_ROWS,
+  BASE_SECTIONS,
+  LOWER_RX_INNER,
+  LOWER_RX_OUTER,
+  LOWER_RZ_INNER,
+  LOWER_RZ_OUTER,
+  LOWER_Y_BASE,
+  LOWER_Y_TOP,
+  UPPER_RX_INNER,
+  UPPER_RX_OUTER,
+  UPPER_RZ_INNER,
+  UPPER_RZ_OUTER,
+  UPPER_Y_BASE,
+  UPPER_Y_TOP,
+  getSeatWorldPosition,
+  getSectionById,
+  seededRandom,
+} from '../lib/arenaGeometry';
+
+export interface InstancedAudienceProps {
+  stage: AppStage;
+  selectedSectionId: string;
+  selectedSeat: SeatRecord | null;
+  hoveredSeat: SeatRecord | null;
+  seats: SeatRecord[];
+  slamDunkActive: boolean;
+  onSectionClick: (sectionId: string) => void;
+  onSeatHover: (seat: SeatRecord | null) => void;
+  onSeatClick: (seat: SeatRecord) => void;
+}
+
+const FAN_COLORS = [
+  '#0f2454', // navy
+  '#0b4bff', // royal blue
+  '#1f6bff', // electric blue
+  '#e63946', // jersey red
+  '#f2f5ff', // crisp white
+  '#e5dec9', // warm cream
+  '#232b3d', // charcoal
+  '#d4a843', // vintage gold
+  '#1c3879', // cobalt
+  '#355c9e', // steel blue
+];
+
+const SKIN_COLORS = ['#f0c6a6', '#d8a27c', '#b47c55', '#8a5738', '#613c26', '#e3b28e'];
+
+interface CrowdPerson {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  scale: number;
+  shirtColor: string;
+  skinColor: string;
+  sectionId: string | null;
+  bouncePhase: number;
+}
+
+function createSectionHitGeometry(
+  angleRad: number,
+  arcSpanRad: number,
+  rxInner: number,
+  rzInner: number,
+  rxOuter: number,
+  rzOuter: number,
+  yInner: number,
+  yOuter: number
+): THREE.BufferGeometry {
+  const geo = new THREE.BufferGeometry();
+  const segments = 8;
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const usableArc = arcSpanRad * 0.88;
+  const startA = angleRad - usableArc * 0.5;
+
+  for (let i = 0; i <= segments; i++) {
+    const a = startA + (i / segments) * usableArc;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    positions.push(cos * rxInner, yInner, sin * rzInner);
+    positions.push(cos * rxOuter, yOuter, sin * rzOuter);
+    if (i < segments) {
+      const k = i * 2;
+      indices.push(k, k + 2, k + 1);
+      indices.push(k + 1, k + 2, k + 3);
+    }
+  }
+
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+export function InstancedAudience({
+  stage,
+  selectedSectionId,
+  selectedSeat,
+  hoveredSeat,
+  seats,
+  slamDunkActive,
+  onSectionClick,
+  onSeatHover,
+  onSeatClick,
+}: InstancedAudienceProps) {
+  const { gl } = useThree();
+  const [hoveredSectionId, setHoveredSectionId] = useState<string | null>(null);
+
+  // Build full deterministic crowd for lower & upper bowls
+  const { lowerCrowd, upperCrowd, cameraFlashes } = useMemo(() => {
+    const rand = seededRandom(8842);
+    const lower: CrowdPerson[] = [];
+    const upper: CrowdPerson[] = [];
+
+    // Lower bowl crowd tied to real section IDs so we can clear the focused section cleanly
+    for (const sec of BASE_SECTIONS) {
+      for (let r = 0; r < ARENA_ROWS.length; r++) {
+        const tRow = r / Math.max(1, ARENA_ROWS.length - 1);
+        const rx = LOWER_RX_INNER + tRow * (LOWER_RX_OUTER - LOWER_RX_INNER - 1.2);
+        const rz = LOWER_RZ_INNER + tRow * (LOWER_RZ_OUTER - LOWER_RZ_INNER - 1.2);
+        const y = LOWER_Y_BASE + tRow * (LOWER_Y_TOP - LOWER_Y_BASE);
+
+        for (let s = 1; s <= 16; s++) {
+          // Leave ~14% natural empty seats for realism
+          if (rand() < 0.14) continue;
+          const usableArc = sec.arcSpanRad * 0.8;
+          const tSeat = (s - 1) / 15 - 0.5;
+          const angle = sec.angleRad + tSeat * usableArc + (rand() - 0.5) * 0.014;
+          const x = Math.cos(angle) * (rx + (rand() - 0.5) * 0.25);
+          const z = Math.sin(angle) * (rz + (rand() - 0.5) * 0.25);
+          lower.push({
+            x,
+            y,
+            z,
+            yaw: -angle + Math.PI / 2 + (rand() - 0.5) * 0.3,
+            scale: 0.88 + rand() * 0.26,
+            shirtColor: FAN_COLORS[Math.floor(rand() * FAN_COLORS.length)],
+            skinColor: SKIN_COLORS[Math.floor(rand() * SKIN_COLORS.length)],
+            sectionId: sec.id,
+            bouncePhase: rand() * Math.PI * 2,
+          });
+        }
+      }
+    }
+
+    // Upper bowl crowd (1100+ dense fans for rich atmosphere)
+    for (let r = 0; r < 8; r++) {
+      const tRow = r / 7;
+      const rx = UPPER_RX_INNER + tRow * (UPPER_RX_OUTER - UPPER_RX_INNER - 1.0);
+      const rz = UPPER_RZ_INNER + tRow * (UPPER_RZ_OUTER - UPPER_RZ_INNER - 1.0);
+      const y = UPPER_Y_BASE + tRow * (UPPER_Y_TOP - UPPER_Y_BASE);
+      const count = 135;
+      for (let i = 0; i < count; i++) {
+        if (rand() < 0.12) continue;
+        const a = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.025;
+        upper.push({
+          x: Math.cos(a) * rx,
+          y,
+          z: Math.sin(a) * rz,
+          yaw: -a + Math.PI / 2 + (rand() - 0.5) * 0.35,
+          scale: 0.85 + rand() * 0.28,
+          shirtColor: FAN_COLORS[Math.floor(rand() * FAN_COLORS.length)],
+          skinColor: SKIN_COLORS[Math.floor(rand() * SKIN_COLORS.length)],
+          sectionId: null,
+          bouncePhase: rand() * Math.PI * 2,
+        });
+      }
+    }
+
+    // Camera flash sparks across the bowls during slam dunk
+    const flashes = new Float32Array(90 * 3);
+    for (let i = 0; i < 90; i++) {
+      const isUpper = rand() < 0.45;
+      const a = rand() * Math.PI * 2;
+      const t = rand();
+      const rx = isUpper
+        ? UPPER_RX_INNER + t * (UPPER_RX_OUTER - UPPER_RX_INNER)
+        : LOWER_RX_INNER + t * (LOWER_RX_OUTER - LOWER_RX_INNER);
+      const rz = isUpper
+        ? UPPER_RZ_INNER + t * (UPPER_RZ_OUTER - UPPER_RZ_INNER)
+        : LOWER_RZ_INNER + t * (LOWER_RZ_OUTER - LOWER_RZ_INNER);
+      const y = isUpper
+        ? UPPER_Y_BASE + t * (UPPER_Y_TOP - UPPER_Y_BASE) + 1.1
+        : LOWER_Y_BASE + t * (LOWER_Y_TOP - LOWER_Y_BASE) + 1.0;
+      flashes[i * 3] = Math.cos(a) * rx;
+      flashes[i * 3 + 1] = y;
+      flashes[i * 3 + 2] = Math.sin(a) * rz;
+    }
+
+    return { lowerCrowd: lower, upperCrowd: upper, cameraFlashes: flashes };
+  }, []);
+
+  // Filter out the focused section's crowd during `section` stage so interactive seats shine cleanly
+  const visibleCrowd = useMemo(() => {
+    const filteredLower =
+      stage === 'section'
+        ? lowerCrowd.filter((p) => p.sectionId !== selectedSectionId)
+        : lowerCrowd;
+    return [...filteredLower, ...upperCrowd];
+  }, [lowerCrowd, upperCrowd, stage, selectedSectionId]);
+
+  const torsoMeshRef = useRef<THREE.InstancedMesh>(null);
+  const headMeshRef = useRef<THREE.InstancedMesh>(null);
+  const flashPointsRef = useRef<THREE.Points>(null);
+
+  const flashGeo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(cameraFlashes, 3));
+    return g;
+  }, [cameraFlashes]);
+
+  useEffect(() => {
+    if (!torsoMeshRef.current || !headMeshRef.current) return;
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    for (let i = 0; i < visibleCrowd.length; i++) {
+      const p = visibleCrowd[i];
+      // Torso
+      dummy.position.set(p.x, p.y + 0.56 * p.scale, p.z);
+      dummy.rotation.set(0, p.yaw, 0);
+      dummy.scale.set(0.46 * p.scale, 0.62 * p.scale, 0.28 * p.scale);
+      dummy.updateMatrix();
+      torsoMeshRef.current.setMatrixAt(i, dummy.matrix);
+      color.set(p.shirtColor);
+      torsoMeshRef.current.setColorAt(i, color);
+
+      // Head
+      dummy.position.set(p.x, p.y + 1.02 * p.scale, p.z);
+      dummy.rotation.set(0, p.yaw, 0);
+      dummy.scale.set(0.19 * p.scale, 0.22 * p.scale, 0.19 * p.scale);
+      dummy.updateMatrix();
+      headMeshRef.current.setMatrixAt(i, dummy.matrix);
+      color.set(p.skinColor);
+      headMeshRef.current.setColorAt(i, color);
+    }
+
+    torsoMeshRef.current.instanceMatrix.needsUpdate = true;
+    headMeshRef.current.instanceMatrix.needsUpdate = true;
+    if (torsoMeshRef.current.instanceColor) torsoMeshRef.current.instanceColor.needsUpdate = true;
+    if (headMeshRef.current.instanceColor) headMeshRef.current.instanceColor.needsUpdate = true;
+  }, [visibleCrowd]);
+
+  // Cursor pointer management when hovering seats or sections
+  useEffect(() => {
+    const isHovering = (stage === 'arena' && hoveredSectionId) || (stage === 'section' && hoveredSeat);
+    gl.domElement.style.cursor = isHovering ? 'pointer' : 'auto';
+    return () => {
+      gl.domElement.style.cursor = 'auto';
+    };
+  }, [stage, hoveredSectionId, hoveredSeat, gl]);
+
+  // Precompute section hit-zone geometries for `arena` stage
+  const sectionHitZones = useMemo(
+    () =>
+      BASE_SECTIONS.map((s) => ({
+        id: s.id,
+        geometry: createSectionHitGeometry(
+          s.angleRad,
+          s.arcSpanRad,
+          LOWER_RX_INNER - 0.1,
+          LOWER_RZ_INNER - 0.1,
+          LOWER_RX_OUTER + 0.1,
+          LOWER_RZ_OUTER + 0.1,
+          LOWER_Y_BASE + 0.35,
+          LOWER_Y_TOP + 0.35
+        ),
+      })),
+    []
+  );
+
+  // Seats belonging to the focused section (for `section` stage interactive picking)
+  const sectionSeats = useMemo(
+    () => seats.filter((s) => s.sectionId === selectedSectionId),
+    [seats, selectedSectionId]
+  );
+
+  // Foreground cheering silhouettes in the row immediately in front of the user in `seat` POV
+  const foregroundFans = useMemo(() => {
+    if (stage !== 'seat' || !selectedSeat) return [];
+    const frontRowIdx = Math.max(0, selectedSeat.rowIndex - 1);
+    if (selectedSeat.rowIndex === 0) return [];
+    const rand = seededRandom(selectedSeat.seatNumber * 31 + selectedSeat.rowIndex * 97);
+    const items: {
+      key: string;
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      shirt: string;
+      skin: string;
+      cheers: boolean;
+    }[] = [];
+
+    for (let deltaSeat = -2; deltaSeat <= 2; deltaSeat++) {
+      const sNum = selectedSeat.seatNumber + deltaSeat;
+      if (sNum < 1 || sNum > 16) continue;
+      // Leave small natural sightline gap directly ahead occasionally
+      if (deltaSeat === 0 && rand() < 0.35) continue;
+      const pos = getSeatWorldPosition(selectedSectionId, frontRowIdx, sNum);
+      items.push({
+        key: `${selectedSectionId}-${frontRowIdx}-${sNum}`,
+        x: pos.x,
+        y: pos.y,
+        z: pos.z,
+        yaw: -pos.angle + Math.PI / 2,
+        shirt: FAN_COLORS[Math.floor(rand() * FAN_COLORS.length)],
+        skin: SKIN_COLORS[Math.floor(rand() * SKIN_COLORS.length)],
+        cheers: Math.abs(deltaSeat) >= 1 && rand() < 0.72,
+      });
+    }
+    return items;
+  }, [stage, selectedSeat, selectedSectionId]);
+
+  const cheeringArmsRef = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }) => {
+    // Twinkle camera flashes across opposite bowl during slam dunk
+    if (flashPointsRef.current) {
+      const mat = flashPointsRef.current.material as THREE.PointsMaterial;
+      if (slamDunkActive) {
+        const pulse = Math.abs(Math.sin(clock.elapsedTime * 11.5)) * 0.78 + 0.14;
+        mat.opacity = pulse;
+      } else {
+        mat.opacity = 0;
+      }
+    }
+
+    // Subtle excited bounce for foreground fans during slam dunk
+    if (cheeringArmsRef.current) {
+      if (slamDunkActive) {
+        cheeringArmsRef.current.position.y = Math.abs(Math.sin(clock.elapsedTime * 7.2)) * 0.14;
+      } else {
+        cheeringArmsRef.current.position.y = 0;
+      }
+    }
+  });
+
+  const activeSection = getSectionById(selectedSectionId);
+
+  return (
+    <group>
+      {/* Optimized InstancedMesh audience throughout lower & upper bowls */}
+      <instancedMesh
+        ref={torsoMeshRef}
+        args={[undefined, undefined, visibleCrowd.length]}
+        frustumCulled={false}
+      >
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial roughness={0.8} metalness={0.05} />
+      </instancedMesh>
+      <instancedMesh
+        ref={headMeshRef}
+        args={[undefined, undefined, visibleCrowd.length]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[0.5, 8, 8]} />
+        <meshStandardMaterial roughness={0.72} />
+      </instancedMesh>
+
+      {/* Camera flash sparks twinkling across the bowl during slam dunk */}
+      <points ref={flashPointsRef} geometry={flashGeo}>
+        <pointsMaterial
+          color="#eaf4ff"
+          size={1.05}
+          transparent
+          opacity={0}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          sizeAttenuation
+        />
+      </points>
+
+      {/* Clickable section hit-zones ONLY during `arena` stage */}
+      {stage === 'arena' &&
+        sectionHitZones.map((zone) => {
+          const isHovered = hoveredSectionId === zone.id;
+          const isSelected = selectedSectionId === zone.id;
+          return (
+            <mesh
+              key={zone.id}
+              geometry={zone.geometry}
+              onPointerOver={(e) => {
+                e.stopPropagation();
+                setHoveredSectionId(zone.id);
+              }}
+              onPointerOut={(e) => {
+                e.stopPropagation();
+                setHoveredSectionId((prev) => (prev === zone.id ? null : prev));
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSectionClick(zone.id);
+              }}
+            >
+              <meshBasicMaterial
+                color={isHovered ? '#52b8ff' : '#0b4bff'}
+                transparent
+                opacity={isHovered ? 0.34 : isSelected ? 0.14 : 0.01}
+                side={THREE.DoubleSide}
+                depthWrite={false}
+              />
+            </mesh>
+          );
+        })}
+
+      {/* Individual selectable 3D seats ONLY inside focused section when `stage === 'section'` */}
+      {stage === 'section' && (
+        <group name={`selectable-seats-${activeSection.id}`}>
+          {sectionSeats.map((seat) => {
+            const pos = getSeatWorldPosition(seat.sectionId, seat.rowIndex, seat.seatNumber);
+            const isReserved = seat.status === 'reserved';
+            const isHovered = hoveredSeat?.id === seat.id;
+            const isSelected = selectedSeat?.id === seat.id;
+
+            const seatColor = isReserved
+              ? '#364156'
+              : isSelected
+                ? '#7ae3ff'
+                : isHovered
+                  ? '#ffffff'
+                  : '#145bff';
+
+            const emissive = isReserved
+              ? '#000000'
+              : isSelected
+                ? '#1cb8ff'
+                : isHovered
+                  ? '#8cd2ff'
+                  : '#06268c';
+
+            const liftY = isHovered ? 0.22 : isSelected ? 0.16 : 0;
+
+            return (
+              <group
+                key={seat.id}
+                position={[pos.x, pos.y + 0.34 + liftY, pos.z]}
+                rotation={[0, -pos.angle + Math.PI / 2, 0]}
+                onPointerOver={(e) => {
+                  e.stopPropagation();
+                  if (!isReserved) onSeatHover(seat);
+                }}
+                onPointerOut={(e) => {
+                  e.stopPropagation();
+                  if (hoveredSeat?.id === seat.id) onSeatHover(null);
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!isReserved) onSeatClick(seat);
+                }}
+              >
+                {/* Seat cushion pan */}
+                <mesh position={[0, 0, 0.08]}>
+                  <boxGeometry args={[0.52, 0.1, 0.44]} />
+                  <meshStandardMaterial
+                    color={seatColor}
+                    emissive={emissive}
+                    emissiveIntensity={isHovered ? 0.9 : isSelected ? 0.75 : 0.25}
+                    roughness={0.38}
+                    metalness={0.18}
+                  />
+                </mesh>
+                {/* Seat backrest */}
+                <mesh position={[0, 0.28, -0.14]} rotation={[-0.12, 0, 0]}>
+                  <boxGeometry args={[0.52, 0.54, 0.09]} />
+                  <meshStandardMaterial
+                    color={seatColor}
+                    emissive={emissive}
+                    emissiveIntensity={isHovered ? 0.95 : isSelected ? 0.8 : 0.3}
+                    roughness={0.36}
+                    metalness={0.18}
+                  />
+                </mesh>
+                {/* Bright cyan/white glowing selection halo */}
+                {(isSelected || isHovered) && (
+                  <mesh position={[0, 0.22, 0.02]}>
+                    <boxGeometry args={[0.62, 0.7, 0.62]} />
+                    <meshBasicMaterial
+                      color={isSelected ? '#66e0ff' : '#ffffff'}
+                      wireframe
+                      transparent
+                      opacity={0.78}
+                    />
+                  </mesh>
+                )}
+              </group>
+            );
+          })}
+        </group>
+      )}
+
+      {/* Foreground cheering silhouettes in `seat` POV (row immediately in front of camera) */}
+      {stage === 'seat' && foregroundFans.length > 0 && (
+        <group ref={cheeringArmsRef}>
+          {foregroundFans.map((fan) => (
+            <group key={fan.key} position={[fan.x, fan.y, fan.z]} rotation={[0, fan.yaw, 0]}>
+              {/* Shoulders / torso */}
+              <mesh position={[0, 0.54, 0]}>
+                <boxGeometry args={[0.5, 0.66, 0.28]} />
+                <meshStandardMaterial color={fan.shirt} roughness={0.85} />
+              </mesh>
+              {/* Head */}
+              <mesh position={[0, 1.04, 0]}>
+                <sphereGeometry args={[0.16, 12, 12]} />
+                <meshStandardMaterial color={fan.skin} roughness={0.75} />
+              </mesh>
+              {/* Raised cheering arms when slam dunk is active */}
+              {slamDunkActive && fan.cheers && (
+                <>
+                  <mesh position={[-0.31, 1.15, 0]} rotation={[0.1, 0, 0.26]}>
+                    <capsuleGeometry args={[0.055, 0.48, 4, 8]} />
+                    <meshStandardMaterial color={fan.shirt} roughness={0.85} />
+                  </mesh>
+                  <mesh position={[0.31, 1.15, 0]} rotation={[0.1, 0, -0.26]}>
+                    <capsuleGeometry args={[0.055, 0.48, 4, 8]} />
+                    <meshStandardMaterial color={fan.shirt} roughness={0.85} />
+                  </mesh>
+                </>
+              )}
+            </group>
+          ))}
+        </group>
+      )}
+    </group>
+  );
+}
