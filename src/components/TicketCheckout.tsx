@@ -307,7 +307,11 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
             className="mx-auto w-full max-w-[780px]"
           >
-            <div className={`relative rounded-xl transition-all duration-300 ${ticketFrameClass}`}>
+            <div
+              className={`printable-ticket-root relative rounded-xl transition-all duration-300 ${ticketFrameClass} ${
+                edition === 'paper' ? 'printable-paper-cut' : ''
+              }`}
+            >
               {/* Main Ticket Body + Stub Container */}
               <div className="relative flex flex-col sm:flex-row overflow-hidden rounded-[9px]">
                 {/* Holographic sheen overlay for Collector edition */}
@@ -315,16 +319,32 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                   <motion.div
                     animate={{ x: ['-120%', '160%'] }}
                     transition={{ duration: 3.8, repeat: Infinity, repeatDelay: 1.5, ease: 'easeInOut' }}
-                    className="pointer-events-none absolute inset-y-0 z-30 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                    className="pointer-events-none absolute inset-y-0 z-30 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent print:hidden"
                   />
                 )}
 
                 {/* Electric-Blue Main Ticket Face */}
                 <div className="relative flex-1 bg-gradient-to-br from-[#0d4eff] via-[#0b4bff] to-[#06299c] p-3 sm:p-4">
+                  {/* Collector Edition Gold Top Ribbon */}
+                  {edition === 'collector' && (
+                    <div className="mb-2 flex items-center justify-between rounded-sm bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 px-2.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.2em] text-[#051646]">
+                      <span>LIMITED COLLECTOR EDITION</span>
+                      <span>NO. 001 / 500</span>
+                    </div>
+                  )}
+
+                  {/* Mobile Edition Digital Header Strip */}
+                  {edition === 'mobile' && (
+                    <div className="mb-2 flex items-center justify-between font-mono text-[8.5px] uppercase tracking-[0.2em] text-cyan-200">
+                      <span>● DIGITAL E-PASS · WALLET READY</span>
+                      <span>INSTANT SCAN</span>
+                    </div>
+                  )}
+
                   {/* Outer white architectural frame line */}
                   <div className="border-2 border-white/85 p-1">
                     {/* Inner white hairline architectural frame */}
-                    <div className="relative border border-white/60 p-4 sm:p-5">
+                    <div className="relative border border-white/60 p-3.5 sm:p-4">
                       <div className="flex flex-col sm:flex-row gap-4 sm:gap-5">
                         {/* Left column inside ticket: stacked bold white OLD / AT / NEW */}
                         <div className="flex flex-row sm:flex-col items-baseline sm:items-start justify-between sm:justify-center gap-2 sm:gap-0 sm:pr-4 sm:border-r sm:border-white/30 shrink-0">
@@ -340,15 +360,35 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                         </div>
 
                         {/* Right top: Stylized arena court window + overlapping radial seal badge */}
-                        <div className="relative flex-1 min-h-[126px] sm:min-h-[142px]">
+                        <div className="relative flex-1 min-h-[118px] sm:min-h-[132px]">
                           <TicketCourtWindow />
                           {/* Overlapping Parquet colorful radial seal badge */}
-                          <ParquetSealBadge className="absolute -right-4 -top-4 sm:-right-5 sm:-top-5 z-20 h-16 w-16 sm:h-[74px] sm:w-[74px] drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]" />
+                          <ParquetSealBadge className="absolute -right-4 -top-4 sm:-right-5 sm:-top-5 z-20 h-16 w-16 sm:h-[70px] sm:w-[70px] drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]" />
+                        </div>
+                      </div>
+
+                      {/* Ticket Holder (Owner Details) Live Strip */}
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/35 bg-white/[0.08] px-2.5 py-1.5 font-mono">
+                        <div className="min-w-0">
+                          <span className="block text-[7.5px] uppercase tracking-[0.18em] text-blue-200/85">
+                            TICKET HOLDER
+                          </span>
+                          <span className="block truncate text-xs font-bold uppercase tracking-[0.08em] text-white">
+                            {reservation?.holderName || holderName.trim() || 'YOUR NAME HERE'}
+                          </span>
+                        </div>
+                        <div className="min-w-0 text-right">
+                          <span className="block text-[7.5px] uppercase tracking-[0.18em] text-blue-200/85">
+                            REGISTERED EMAIL
+                          </span>
+                          <span className="block truncate text-[10px] tracking-[0.04em] text-blue-100">
+                            {reservation?.holderEmail || holderEmail.trim() || 'name@email.com'}
+                          </span>
                         </div>
                       </div>
 
                       {/* Bottom metadata grid inside ticket */}
-                      <div className="mt-4 border-t border-white/45 pt-3">
+                      <div className="mt-2.5 border-t border-white/45 pt-2.5">
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.14em] text-white">
                           <div className="border-r border-white/25 pr-2">
                             <span className="block text-[8px] text-blue-200/80">SECTION</span>
@@ -368,7 +408,7 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                           </div>
                         </div>
 
-                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/25 pt-2 font-mono text-[10px] uppercase tracking-[0.18em] text-blue-100">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/25 pt-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-blue-100">
                           <span>
                             {EVENT_META.date} <span className="mx-1.5 text-white/45">|</span> {EVENT_META.time}
                           </span>
@@ -382,14 +422,15 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
 
                   {/* Edition subtle corner stamp */}
                   {edition === 'paper' && (
-                    <div className="mt-2 text-right font-mono text-[9px] uppercase tracking-[0.22em] text-blue-100/85">
-                      400GSM COTTON-RAG DIE-CUT
+                    <div className="mt-1.5 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.2em] text-blue-100/90">
+                      <span>✂ CUT ALONG OUTER DASHED LINE</span>
+                      <span>400GSM COTTON-RAG DIE-CUT</span>
                     </div>
                   )}
                   {edition === 'collector' && (
-                    <div className="mt-2 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.22em] text-amber-200">
+                    <div className="mt-1.5 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.2em] text-amber-200">
                       <span>HOLOGRAPHIC FOIL SERIES</span>
-                      <span>NO. 001 / 500</span>
+                      <span>ACRYLIC KEEPSAKE READY</span>
                     </div>
                   )}
                 </div>
@@ -402,7 +443,7 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                 </div>
 
                 {/* Attached crisp white ADMIT ONE stub */}
-                <div className="ticket-paper relative flex w-full sm:w-[158px] shrink-0 flex-col justify-between p-3.5 text-[#08277a]">
+                <div className="ticket-paper relative flex w-full sm:w-[164px] shrink-0 flex-col justify-between p-3.5 text-[#08277a]">
                   <div className="flex items-stretch justify-between gap-2 flex-1">
                     {/* Vertical bold blue ADMIT ONE */}
                     <div className="flex items-center justify-center border-r border-[#08277a]/20 pr-2">
@@ -415,7 +456,7 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                     </div>
 
                     {/* Stub details */}
-                    <div className="flex flex-1 flex-col justify-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em]">
+                    <div className="flex flex-1 flex-col justify-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">
                       <div>
                         <div className="text-[8px] text-[#08277a]/60">SECTION</div>
                         <div className="font-display text-2xl leading-none text-[#051646]">
@@ -436,16 +477,34 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                           </div>
                         </div>
                       </div>
-                      <div className="text-[9px] font-bold text-[#0b4bff]">
+                      <div className="truncate border-t border-[#08277a]/15 pt-1 text-[8px] font-bold text-[#051646]">
+                        {reservation?.holderName || holderName.trim() || 'GUEST PASS'}
+                      </div>
+                      <div className="text-[8.5px] font-bold text-[#0b4bff]">
                         {EVENT_META.dateShort} · {EVENT_META.time}
                       </div>
                     </div>
                   </div>
 
-                  {/* Horizontal barcode strip at bottom */}
-                  <div className="mt-3 border-t border-[#08277a]/20 pt-2">
-                    <div className="barcode-horizontal h-8 w-full rounded-[1px]" />
-                    <div className="mt-1 truncate text-center font-mono text-[8px] font-bold tracking-[0.16em] text-[#051646]">
+                  {/* Mobile edition compact QR matrix OR Barcode strip */}
+                  <div className="mt-2.5 border-t border-[#08277a]/20 pt-2">
+                    {edition === 'mobile' && (
+                      <div className="mb-1.5 flex items-center justify-center">
+                        <div className="grid grid-cols-7 gap-[2px] rounded border border-[#0b4bff]/30 bg-white p-1.5">
+                          {Array.from({ length: 49 }, (_, i) => {
+                            const on = ((i * 7 + i + section.index) % 3 === 0) || i < 7 || i % 7 === 0 || i === 24;
+                            return (
+                              <span
+                                key={i}
+                                className={`h-1.5 w-1.5 ${on ? 'bg-[#051646]' : 'bg-transparent'}`}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    <div className="barcode-horizontal h-7 w-full rounded-[1px]" />
+                    <div className="mt-1 truncate text-center font-mono text-[8px] font-bold tracking-[0.14em] text-[#051646]">
                       {reservation?.barcode || `OAN-${section.id}${seat.row}${seat.seatNumber}-${EVENT_META.time}`}
                     </div>
                   </div>
@@ -713,7 +772,7 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#74a6ff] bg-[#0b4bff] px-4 py-3.5 font-condensed text-sm sm:text-base font-extrabold uppercase tracking-[0.14em] text-white shadow-[0_0_28px_rgba(11,75,255,0.65)] transition-all hover:bg-[#1964ff] hover:shadow-[0_0_36px_rgba(25,100,255,0.9)] disabled:cursor-not-allowed disabled:opacity-65 active:scale-[0.98]"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#74a6ff] bg-[#0b4bff] px-4 py-3 font-condensed text-sm sm:text-base font-extrabold uppercase tracking-[0.14em] text-white shadow-[0_0_28px_rgba(11,75,255,0.65)] transition-all hover:bg-[#1964ff] hover:shadow-[0_0_36px_rgba(25,100,255,0.9)] disabled:cursor-not-allowed disabled:opacity-65 active:scale-[0.98]"
                   >
                     {isSubmitting ? (
                       <>
@@ -723,6 +782,15 @@ export const TicketCheckout: React.FC<TicketCheckoutProps> = ({
                     ) : (
                       <span>CONFIRM &amp; RESERVE SEAT</span>
                     )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/[0.06] px-4 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-blue-100 transition hover:border-white/50 hover:bg-white/[0.12] hover:text-white active:scale-[0.98]"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    <span>PRINT {activeEditionOption.label} TICKET</span>
                   </button>
                 </motion.form>
               )}

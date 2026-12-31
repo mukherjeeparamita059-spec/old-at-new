@@ -517,33 +517,103 @@ export function InstancedAudience({
       {/* Foreground cheering silhouettes in `seat` POV (row immediately in front of camera) */}
       {stage === 'seat' && foregroundFans.length > 0 && (
         <group ref={cheeringArmsRef}>
-          {foregroundFans.map((fan) => (
-            <group key={fan.key} position={[fan.x, fan.y, fan.z]} rotation={[0, fan.yaw, 0]}>
-              {/* Shoulders / torso */}
-              <mesh position={[0, 0.54, 0]}>
-                <boxGeometry args={[0.5, 0.66, 0.28]} />
-                <meshStandardMaterial color={fan.shirt} roughness={0.85} />
-              </mesh>
-              {/* Head */}
-              <mesh position={[0, 1.04, 0]}>
-                <sphereGeometry args={[0.16, 12, 12]} />
-                <meshStandardMaterial color={fan.skin} roughness={0.75} />
-              </mesh>
-              {/* Raised cheering arms when slam dunk is active */}
-              {slamDunkActive && fan.cheers && (
-                <>
-                  <mesh position={[-0.31, 1.15, 0]} rotation={[0.1, 0, 0.26]}>
-                    <capsuleGeometry args={[0.055, 0.48, 4, 8]} />
-                    <meshStandardMaterial color={fan.shirt} roughness={0.85} />
+          {foregroundFans.map((fan, fi) => {
+            const wearsCap = fi % 3 === 0;
+            const holdsPhone = slamDunkActive && fan.cheers && fi % 2 === 1;
+            const hairColor = fi % 4 === 0 ? '#111013' : fi % 4 === 1 ? '#2c1e16' : fi % 4 === 2 ? '#0b256e' : '#3a2a1e';
+            const capColor = fi % 2 === 0 ? '#0b4bff' : '#e5252f';
+
+            return (
+              <group key={fan.key} position={[fan.x, fan.y, fan.z]} rotation={[0, fan.yaw, 0]}>
+                {/* Sculpted torso / hoodie / jersey */}
+                <mesh position={[0, 0.52, 0]}>
+                  <boxGeometry args={[0.52, 0.68, 0.28]} />
+                  <meshStandardMaterial color={fan.shirt} roughness={0.82} />
+                </mesh>
+                {/* Rounded shoulders */}
+                <mesh position={[-0.26, 0.8, 0]}>
+                  <sphereGeometry args={[0.11, 10, 10]} />
+                  <meshStandardMaterial color={fan.shirt} roughness={0.82} />
+                </mesh>
+                <mesh position={[0.26, 0.8, 0]}>
+                  <sphereGeometry args={[0.11, 10, 10]} />
+                  <meshStandardMaterial color={fan.shirt} roughness={0.82} />
+                </mesh>
+                {/* Neck */}
+                <mesh position={[0, 0.9, 0]}>
+                  <cylinderGeometry args={[0.068, 0.082, 0.14, 10]} />
+                  <meshStandardMaterial color={fan.skin} roughness={0.75} />
+                </mesh>
+                {/* Head + Hair or Baseball Cap */}
+                <group position={[0, 1.07, 0]}>
+                  <mesh>
+                    <sphereGeometry args={[0.155, 12, 12]} />
+                    <meshStandardMaterial color={fan.skin} roughness={0.72} />
                   </mesh>
-                  <mesh position={[0.31, 1.15, 0]} rotation={[0.1, 0, -0.26]}>
-                    <capsuleGeometry args={[0.055, 0.48, 4, 8]} />
-                    <meshStandardMaterial color={fan.shirt} roughness={0.85} />
-                  </mesh>
-                </>
-              )}
-            </group>
-          ))}
+                  {wearsCap ? (
+                    <group>
+                      <mesh position={[0, 0.055, 0]}>
+                        <sphereGeometry args={[0.16, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.54]} />
+                        <meshStandardMaterial color={capColor} roughness={0.7} />
+                      </mesh>
+                      {/* Cap brim facing toward court */}
+                      <mesh position={[0, 0.04, 0.15]} rotation={[0.14, 0, 0]}>
+                        <boxGeometry args={[0.22, 0.02, 0.15]} />
+                        <meshStandardMaterial color={capColor} roughness={0.7} />
+                      </mesh>
+                    </group>
+                  ) : (
+                    <mesh position={[0, 0.05, -0.02]}>
+                      <sphereGeometry args={[0.156, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
+                      <meshStandardMaterial color={hairColor} roughness={0.9} />
+                    </mesh>
+                  )}
+                </group>
+
+                {/* Raised cheering articulated arms + phone flashlights during SLAM DUNK */}
+                {slamDunkActive && fan.cheers && (
+                  <>
+                    <group position={[-0.31, 0.84, 0]} rotation={[0.15, 0, 0.28]}>
+                      <mesh position={[0, 0.22, 0]}>
+                        <capsuleGeometry args={[0.056, 0.34, 4, 8]} />
+                        <meshStandardMaterial color={fan.shirt} roughness={0.82} />
+                      </mesh>
+                      <mesh position={[0, 0.46, 0]}>
+                        <capsuleGeometry args={[0.048, 0.22, 4, 8]} />
+                        <meshStandardMaterial color={fan.skin} roughness={0.75} />
+                      </mesh>
+                      <mesh position={[0, 0.62, 0]}>
+                        <sphereGeometry args={[0.055, 8, 8]} />
+                        <meshStandardMaterial color={fan.skin} roughness={0.72} />
+                      </mesh>
+                    </group>
+                    <group position={[0.31, 0.84, 0]} rotation={[0.12, 0, -0.26]}>
+                      <mesh position={[0, 0.22, 0]}>
+                        <capsuleGeometry args={[0.056, 0.34, 4, 8]} />
+                        <meshStandardMaterial color={fan.shirt} roughness={0.82} />
+                      </mesh>
+                      <mesh position={[0, 0.46, 0]}>
+                        <capsuleGeometry args={[0.048, 0.22, 4, 8]} />
+                        <meshStandardMaterial color={fan.skin} roughness={0.75} />
+                      </mesh>
+                      <mesh position={[0, 0.62, 0]}>
+                        <sphereGeometry args={[0.055, 8, 8]} />
+                        <meshStandardMaterial color={fan.skin} roughness={0.72} />
+                      </mesh>
+                      {holdsPhone && (
+                        <group position={[0, 0.72, 0.04]}>
+                          <mesh>
+                            <boxGeometry args={[0.09, 0.15, 0.018]} />
+                            <meshBasicMaterial color="#e0f2fe" />
+                          </mesh>
+                        </group>
+                      )}
+                    </group>
+                  </>
+                )}
+              </group>
+            );
+          })}
         </group>
       )}
     </group>

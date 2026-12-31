@@ -147,3 +147,41 @@ body,
 ::-webkit-scrollbar-thumb {
   background: rgba(25, 100, 255, 0.55);
 }
+
+/* Dedicated print styles so ONLY the selected edition ticket prints cleanly */
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+  html,
+  body,
+  #root {
+    background: #ffffff !important;
+    overflow: visible !important;
+    height: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  .printable-ticket-root,
+  .printable-ticket-root * {
+    visibility: visible !important;
+  }
+  .printable-ticket-root {
+    position: fixed !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: 96% !important;
+    max-width: 860px !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+  .printable-paper-cut {
+    outline: 2px dashed #475569 !important;
+    outline-offset: 8px !important;
+  }
+}

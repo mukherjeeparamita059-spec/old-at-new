@@ -241,20 +241,45 @@ export const SectionHud: React.FC<SectionHudProps> = ({
                       </div>
                     )}
 
-                    <div className="flex flex-col gap-1">
-                      {rows.map((rowLabel) => (
+                    <div className="flex flex-col gap-1.5">
+                      {rows.map((rowLabel, rIdx) => (
                         <div key={rowLabel} className="flex items-center gap-1">
                           <span className="w-4 shrink-0 text-center font-mono text-[10px] font-bold text-slate-400">
                             {rowLabel}
                           </span>
 
-                          <div className="grid flex-1 grid-cols-16 gap-[3px]" style={{ gridTemplateColumns: `repeat(${seatsPerRow}, minmax(0, 1fr))` }}>
+                          <div
+                            className="grid flex-1 gap-[2px]"
+                            style={{ gridTemplateColumns: `repeat(${seatsPerRow}, minmax(0, 1fr))` }}
+                          >
                             {Array.from({ length: seatsPerRow }, (_, idx) => {
                               const seatNum = idx + 1;
                               const seat = seatMatrix.get(`${rowLabel}-${seatNum}`);
                               const isReserved = !seat || seat.status === 'reserved';
                               const isHovered = hoveredSeat?.id === seat?.id;
                               const isSelected = selectedSeat?.id === seat?.id;
+                              const isVip = rIdx <= 2;
+                              const isMid = rIdx >= 3 && rIdx <= 6;
+
+                              const fill = isReserved
+                                ? '#1e293b'
+                                : isSelected
+                                  ? '#22d3ee'
+                                  : isHovered
+                                    ? '#ffffff'
+                                    : isVip
+                                      ? '#38bdf8'
+                                      : isMid
+                                        ? '#1d6bff'
+                                        : '#0b4bff';
+
+                              const stroke = isReserved
+                                ? '#475569'
+                                : isSelected || isHovered
+                                  ? '#ffffff'
+                                  : isVip
+                                    ? '#bae6fd'
+                                    : '#60a5fa';
 
                               return (
                                 <button
@@ -279,14 +304,34 @@ export const SectionHud: React.FC<SectionHudProps> = ({
                                       : undefined
                                   }
                                   className={[
-                                    'h-3.5 sm:h-4 rounded-[2px] border transition-all duration-100',
+                                    'relative flex h-4 sm:h-[18px] w-full items-center justify-center transition-transform duration-100',
                                     isReserved
-                                      ? 'cursor-not-allowed border-slate-700/60 bg-slate-800/70 opacity-45'
+                                      ? 'cursor-not-allowed opacity-45'
                                       : isHovered || isSelected
-                                      ? 'scale-125 z-10 border-white bg-white shadow-[0_0_8px_rgba(255,255,255,0.95)]'
-                                      : 'cursor-pointer border-[#3d7eff]/60 bg-[#0b4bff] hover:border-white hover:bg-[#3f80ff]',
+                                        ? 'z-10 scale-125 drop-shadow-[0_0_6px_rgba(255,255,255,0.95)]'
+                                        : 'cursor-pointer hover:z-10 hover:scale-125',
                                   ].join(' ')}
-                                />
+                                >
+                                  {/* Miniature Stadium Armchair SVG Icon */}
+                                  <svg viewBox="0 0 20 20" className="h-full w-full" aria-hidden="true">
+                                    {/* Curved Backrest */}
+                                    <path
+                                      d="M4 4.5C4 3.1 5.1 2 6.5 2H13.5C14.9 2 16 3.1 16 4.5V11H4V4.5Z"
+                                      fill={fill}
+                                      stroke={stroke}
+                                      strokeWidth="1.2"
+                                    />
+                                    {/* Left & Right Armrests */}
+                                    <rect x="1.5" y="8" width="2.5" height="7" rx="1" fill={fill} stroke={stroke} strokeWidth="0.9" />
+                                    <rect x="16" y="8" width="2.5" height="7" rx="1" fill={fill} stroke={stroke} strokeWidth="0.9" />
+                                    {/* Seat Cushion Base */}
+                                    <rect x="3.5" y="12" width="13" height="5" rx="1.2" fill={fill} stroke={stroke} strokeWidth="1.2" />
+                                    {/* Subtle reserved X mark */}
+                                    {isReserved && (
+                                      <path d="M6.5 5L13.5 11M13.5 5L6.5 11" stroke="#64748b" strokeWidth="1.4" strokeLinecap="round" />
+                                    )}
+                                  </svg>
+                                </button>
                               );
                             })}
                           </div>
@@ -295,18 +340,35 @@ export const SectionHud: React.FC<SectionHudProps> = ({
                     </div>
                   </div>
 
-                  {/* Legend */}
-                  <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-slate-300">
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-[2px] border border-[#3d7eff]/70 bg-[#0b4bff]" />
+                  {/* Legend with matching chair icons */}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2 font-mono text-[9px] uppercase tracking-[0.12em] text-slate-300">
+                    <div className="flex items-center gap-1">
+                      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" aria-hidden="true">
+                        <path d="M4 4.5C4 3.1 5.1 2 6.5 2H13.5C14.9 2 16 3.1 16 4.5V11H4V4.5Z" fill="#38bdf8" stroke="#bae6fd" strokeWidth="1.2" />
+                        <rect x="3.5" y="12" width="13" height="5" rx="1.2" fill="#38bdf8" stroke="#bae6fd" strokeWidth="1.2" />
+                      </svg>
+                      <span>VIP</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" aria-hidden="true">
+                        <path d="M4 4.5C4 3.1 5.1 2 6.5 2H13.5C14.9 2 16 3.1 16 4.5V11H4V4.5Z" fill="#0b4bff" stroke="#60a5fa" strokeWidth="1.2" />
+                        <rect x="3.5" y="12" width="13" height="5" rx="1.2" fill="#0b4bff" stroke="#60a5fa" strokeWidth="1.2" />
+                      </svg>
                       <span>Open</span>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-[2px] border border-white bg-white" />
-                      <span>Focus</span>
+                    <div className="flex items-center gap-1">
+                      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" aria-hidden="true">
+                        <path d="M4 4.5C4 3.1 5.1 2 6.5 2H13.5C14.9 2 16 3.1 16 4.5V11H4V4.5Z" fill="#22d3ee" stroke="#ffffff" strokeWidth="1.4" />
+                        <rect x="3.5" y="12" width="13" height="5" rx="1.2" fill="#22d3ee" stroke="#ffffff" strokeWidth="1.4" />
+                      </svg>
+                      <span>Selected</span>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-[2px] border border-slate-700 bg-slate-800 opacity-60" />
+                    <div className="flex items-center gap-1 opacity-70">
+                      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" aria-hidden="true">
+                        <path d="M4 4.5C4 3.1 5.1 2 6.5 2H13.5C14.9 2 16 3.1 16 4.5V11H4V4.5Z" fill="#1e293b" stroke="#475569" strokeWidth="1.2" />
+                        <rect x="3.5" y="12" width="13" height="5" rx="1.2" fill="#1e293b" stroke="#475569" strokeWidth="1.2" />
+                        <path d="M6.5 5L13.5 11M13.5 5L6.5 11" stroke="#64748b" strokeWidth="1.4" strokeLinecap="round" />
+                      </svg>
                       <span>Sold</span>
                     </div>
                   </div>
