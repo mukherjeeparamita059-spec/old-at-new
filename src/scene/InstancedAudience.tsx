@@ -121,24 +121,24 @@ export function InstancedAudience({
     for (const sec of BASE_SECTIONS) {
       for (let r = 0; r < ARENA_ROWS.length; r++) {
         const tRow = r / Math.max(1, ARENA_ROWS.length - 1);
-        const rx = LOWER_RX_INNER + tRow * (LOWER_RX_OUTER - LOWER_RX_INNER - 1.2);
-        const rz = LOWER_RZ_INNER + tRow * (LOWER_RZ_OUTER - LOWER_RZ_INNER - 1.2);
-        const y = LOWER_Y_BASE + tRow * (LOWER_Y_TOP - LOWER_Y_BASE);
+        const rx = LOWER_RX_INNER + 0.9 + tRow * (LOWER_RX_OUTER - LOWER_RX_INNER - 2.8);
+        const rz = LOWER_RZ_INNER + 0.9 + tRow * (LOWER_RZ_OUTER - LOWER_RZ_INNER - 2.8);
+        const y = LOWER_Y_BASE + tRow * (LOWER_Y_TOP - LOWER_Y_BASE) - 0.14;
 
         for (let s = 1; s <= 16; s++) {
           // Leave ~14% natural empty seats for realism
           if (rand() < 0.14) continue;
-          const usableArc = sec.arcSpanRad * 0.8;
+          const usableArc = sec.arcSpanRad * 0.78;
           const tSeat = (s - 1) / 15 - 0.5;
-          const angle = sec.angleRad + tSeat * usableArc + (rand() - 0.5) * 0.014;
-          const x = Math.cos(angle) * (rx + (rand() - 0.5) * 0.25);
-          const z = Math.sin(angle) * (rz + (rand() - 0.5) * 0.25);
+          const angle = sec.angleRad + tSeat * usableArc + (rand() - 0.5) * 0.012;
+          const x = Math.cos(angle) * (rx + (rand() - 0.5) * 0.16);
+          const z = Math.sin(angle) * (rz + (rand() - 0.5) * 0.16);
           lower.push({
             x,
             y,
             z,
-            yaw: -angle + Math.PI / 2 + (rand() - 0.5) * 0.3,
-            scale: 0.88 + rand() * 0.26,
+            yaw: -angle + Math.PI / 2 + (rand() - 0.5) * 0.25,
+            scale: 0.86 + rand() * 0.2,
             shirtColor: FAN_COLORS[Math.floor(rand() * FAN_COLORS.length)],
             skinColor: SKIN_COLORS[Math.floor(rand() * SKIN_COLORS.length)],
             sectionId: sec.id,
@@ -148,22 +148,22 @@ export function InstancedAudience({
       }
     }
 
-    // Upper bowl crowd (1100+ dense fans for rich atmosphere)
-    for (let r = 0; r < 8; r++) {
-      const tRow = r / 7;
-      const rx = UPPER_RX_INNER + tRow * (UPPER_RX_OUTER - UPPER_RX_INNER - 1.0);
-      const rz = UPPER_RZ_INNER + tRow * (UPPER_RZ_OUTER - UPPER_RZ_INNER - 1.0);
-      const y = UPPER_Y_BASE + tRow * (UPPER_Y_TOP - UPPER_Y_BASE);
-      const count = 135;
+    // Upper bowl crowd (strictly clamped inside upper bowl so zero fans poke past the rim)
+    for (let r = 0; r < 7; r++) {
+      const tRow = r / 6;
+      const rx = UPPER_RX_INNER + 1.4 + tRow * (UPPER_RX_OUTER - UPPER_RX_INNER - 4.0);
+      const rz = UPPER_RZ_INNER + 1.4 + tRow * (UPPER_RZ_OUTER - UPPER_RZ_INNER - 4.0);
+      const y = UPPER_Y_BASE + tRow * (UPPER_Y_TOP - UPPER_Y_BASE) - 0.22;
+      const count = 128;
       for (let i = 0; i < count; i++) {
-        if (rand() < 0.12) continue;
-        const a = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.025;
+        if (rand() < 0.14) continue;
+        const a = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.02;
         upper.push({
           x: Math.cos(a) * rx,
           y,
           z: Math.sin(a) * rz,
-          yaw: -a + Math.PI / 2 + (rand() - 0.5) * 0.35,
-          scale: 0.85 + rand() * 0.28,
+          yaw: -a + Math.PI / 2 + (rand() - 0.5) * 0.28,
+          scale: 0.82 + rand() * 0.2,
           shirtColor: FAN_COLORS[Math.floor(rand() * FAN_COLORS.length)],
           skinColor: SKIN_COLORS[Math.floor(rand() * SKIN_COLORS.length)],
           sectionId: null,
@@ -354,19 +354,19 @@ export function InstancedAudience({
       (stage === 'arena' || stage === 'section' || stage === 'seat')
     ) {
       crowdTickRef.current = 0;
-      const amp = slamDunkActive ? 0.16 : 0.032;
-      const freq = slamDunkActive ? 6.5 : 1.7;
+      const amp = slamDunkActive ? 0.09 : 0.022;
+      const freq = slamDunkActive ? 5.8 : 1.6;
       for (let i = 0; i < visibleCrowd.length; i += 2) {
         const p = visibleCrowd[i];
-        const wave = Math.sin(t * freq + i * 0.37) * amp + (slamDunkActive ? Math.abs(Math.sin(t * 4.2 + i)) * 0.1 : 0);
+        const wave = Math.sin(t * freq + p.bouncePhase) * amp;
 
         crowdAnimDummy.position.set(p.x, p.y + 0.56 * p.scale + wave, p.z);
-        crowdAnimDummy.rotation.set(0, p.yaw, Math.sin(t * 1.3 + i * 0.7) * 0.03);
+        crowdAnimDummy.rotation.set(0, p.yaw, 0);
         crowdAnimDummy.scale.set(0.46 * p.scale, 0.62 * p.scale, 0.28 * p.scale);
         crowdAnimDummy.updateMatrix();
         torsoMeshRef.current.setMatrixAt(i, crowdAnimDummy.matrix);
 
-        crowdAnimDummy.position.set(p.x, p.y + 1.02 * p.scale + wave * 1.08, p.z);
+        crowdAnimDummy.position.set(p.x, p.y + 1.02 * p.scale + wave, p.z);
         crowdAnimDummy.rotation.set(0, p.yaw, 0);
         crowdAnimDummy.scale.set(0.19 * p.scale, 0.22 * p.scale, 0.19 * p.scale);
         crowdAnimDummy.updateMatrix();
@@ -383,6 +383,7 @@ export function InstancedAudience({
     <group>
       {/* Optimized InstancedMesh audience throughout lower & upper bowls */}
       <instancedMesh
+        key={`torso-${visibleCrowd.length}`}
         ref={torsoMeshRef}
         args={[undefined, undefined, visibleCrowd.length]}
         frustumCulled={false}
@@ -391,6 +392,7 @@ export function InstancedAudience({
         <meshStandardMaterial roughness={0.8} metalness={0.05} />
       </instancedMesh>
       <instancedMesh
+        key={`head-${visibleCrowd.length}`}
         ref={headMeshRef}
         args={[undefined, undefined, visibleCrowd.length]}
         frustumCulled={false}

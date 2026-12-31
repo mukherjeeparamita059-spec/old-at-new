@@ -21,6 +21,8 @@ export interface SectionHudProps {
   hoveredSeat: SeatRecord | null;
   selectedSeat: SeatRecord | null;
   loadingSeats?: boolean;
+  sectionZoom?: number;
+  onSectionZoomChange?: (zoom: number) => void;
   onBackToArena: () => void;
   onStepSection: (direction: -1 | 1) => void;
   onSelectSection?: (sectionId: string) => void;
@@ -35,6 +37,8 @@ export const SectionHud: React.FC<SectionHudProps> = ({
   hoveredSeat,
   selectedSeat,
   loadingSeats = false,
+  sectionZoom = 1,
+  onSectionZoomChange,
   onBackToArena,
   onStepSection,
   onSeatHover,
@@ -128,31 +132,64 @@ export const SectionHud: React.FC<SectionHudProps> = ({
               </div>
             </div>
 
-            {/* Crisp section stepper: < index | section.id > */}
-            <div className="mt-5 inline-flex items-center overflow-hidden rounded-lg border border-white/25 bg-[#060c1f]/85 shadow-[0_8px_28px_rgba(0,0,0,0.6)] backdrop-blur-md">
-              <button
-                type="button"
-                onClick={() => onStepSection(-1)}
-                aria-label="Previous section"
-                className="flex h-10 w-10 items-center justify-center border-r border-white/15 text-white/85 transition-colors hover:bg-[#0b4bff] hover:text-white active:bg-[#0e3ec7]"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
+            {/* Crisp section stepper + Zoom Out / Full / Zoom In controls */}
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center overflow-hidden rounded-lg border border-white/25 bg-[#060c1f]/85 shadow-[0_8px_28px_rgba(0,0,0,0.6)] backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={() => onStepSection(-1)}
+                  aria-label="Previous section"
+                  className="flex h-10 w-10 items-center justify-center border-r border-white/15 text-white/85 transition-colors hover:bg-[#0b4bff] hover:text-white active:bg-[#0e3ec7]"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
 
-              <div className="flex items-center gap-2.5 px-4 font-mono text-xs sm:text-sm tracking-[0.12em]">
-                <span className="text-slate-400">{displayIndex}</span>
-                <span className="text-white/30">|</span>
-                <span className="font-bold text-white">{section.id}</span>
+                <div className="flex items-center gap-2.5 px-4 font-mono text-xs sm:text-sm tracking-[0.12em]">
+                  <span className="text-slate-400">{displayIndex}</span>
+                  <span className="text-white/30">|</span>
+                  <span className="font-bold text-white">{section.id}</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onStepSection(1)}
+                  aria-label="Next section"
+                  className="flex h-10 w-10 items-center justify-center border-l border-white/15 text-white/85 transition-colors hover:bg-[#0b4bff] hover:text-white active:bg-[#0e3ec7]"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => onStepSection(1)}
-                aria-label="Next section"
-                className="flex h-10 w-10 items-center justify-center border-l border-white/15 text-white/85 transition-colors hover:bg-[#0b4bff] hover:text-white active:bg-[#0e3ec7]"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
+              {onSectionZoomChange && (
+                <div className="inline-flex items-center overflow-hidden rounded-lg border border-white/25 bg-[#060c1f]/85 shadow-[0_8px_28px_rgba(0,0,0,0.6)] backdrop-blur-md">
+                  <button
+                    type="button"
+                    onClick={() => onSectionZoomChange(Math.min(1.65, Math.round((sectionZoom + 0.22) * 100) / 100))}
+                    aria-label="Zoom out section view"
+                    title="Zoom out to see all lower seats"
+                    className="flex h-10 items-center justify-center border-r border-white/15 px-3 font-mono text-xs font-bold text-white transition-colors hover:bg-[#0b4bff]"
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSectionZoomChange(sectionZoom > 1.25 ? 1 : 1.48)}
+                    aria-label="Toggle full section zoom"
+                    className="flex h-10 items-center justify-center px-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-blue-200 transition-colors hover:bg-[#0b4bff] hover:text-white"
+                  >
+                    {sectionZoom > 1.25 ? 'ZOOM IN' : 'ZOOM OUT'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSectionZoomChange(Math.max(0.75, Math.round((sectionZoom - 0.22) * 100) / 100))}
+                    aria-label="Zoom in section view"
+                    title="Zoom in closer"
+                    className="flex h-10 items-center justify-center border-l border-white/15 px-3 font-mono text-xs font-bold text-white transition-colors hover:bg-[#0b4bff]"
+                  >
+                    +
+                  </button>
+                </div>
+              )}
             </div>
           </motion.div>
 

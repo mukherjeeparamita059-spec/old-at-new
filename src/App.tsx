@@ -52,6 +52,7 @@ export default function App() {
   const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
   const [webglError, setWebglError] = useState<string | undefined>(undefined);
   const [fallbackDismissed, setFallbackDismissed] = useState<boolean>(false);
+  const [sectionZoom, setSectionZoom] = useState<number>(1.15);
 
   const dunkTimerRef = useRef<number | null>(null);
   const dunkEndTimerRef = useRef<number | null>(null);
@@ -324,6 +325,7 @@ export default function App() {
             hoveredSeat={hoveredSeat}
             seats={seats}
             slamDunkActive={slamDunkActive}
+            sectionZoom={sectionZoom}
             onSectionClick={handleSelectSection}
             onSeatHover={handleSeatHover}
             onSeatClick={handleSeatClick}
@@ -449,6 +451,8 @@ export default function App() {
               hoveredSeat={hoveredSeat}
               selectedSeat={selectedSeat}
               loadingSeats={loadingSeats}
+              sectionZoom={sectionZoom}
+              onSectionZoomChange={setSectionZoom}
               onBackToArena={() => {
                 soundEngine.playHoverTick();
                 setHoveredSeat(null);

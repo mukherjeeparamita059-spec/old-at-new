@@ -17,6 +17,7 @@ export interface ArenaCanvasProps {
   hoveredSeat: SeatRecord | null;
   seats: SeatRecord[];
   slamDunkActive: boolean;
+  sectionZoom?: number;
   onSectionClick: (sectionId: string) => void;
   onSeatHover: (seat: SeatRecord | null) => void;
   onSeatClick: (seat: SeatRecord) => void;
@@ -40,6 +41,7 @@ function SceneController({
   hoveredSeat,
   seats,
   slamDunkActive,
+  sectionZoom = 1,
   onSectionClick,
   onSeatHover,
   onSeatClick,
@@ -286,9 +288,12 @@ function SceneController({
     }
 
     if (stage === 'section') {
-      tmpPos.set(...sectionPose.pos);
       tmpTarget.set(...sectionPose.target);
-      const lerpAmt = 1 - Math.exp(-4.2 * dt);
+      tmpPos.set(...sectionPose.pos);
+      // Scale distance from section target by sectionZoom (>1 zooms out so every lower row A–J is visible)
+      tmpDir.copy(tmpPos).sub(tmpTarget).multiplyScalar(sectionZoom);
+      tmpPos.copy(tmpTarget).add(tmpDir);
+      const lerpAmt = 1 - Math.exp(-4.8 * dt);
       camera.position.lerp(tmpPos, lerpAmt);
       if (controlsRef.current) {
         controlsRef.current.target.lerp(tmpTarget, lerpAmt);
@@ -297,7 +302,8 @@ function SceneController({
         camera.lookAt(tmpTarget);
       }
       if (persp.isPerspectiveCamera) {
-        persp.fov = THREE.MathUtils.lerp(persp.fov, 46, lerpAmt);
+        const targetFov = THREE.MathUtils.clamp(48 + (sectionZoom - 1) * 20, 42, 68);
+        persp.fov = THREE.MathUtils.lerp(persp.fov, targetFov, lerpAmt);
         persp.updateProjectionMatrix();
       }
       return;

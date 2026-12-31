@@ -86,20 +86,20 @@ export function getSectionCameraPose(sectionId: string): {
   target: [number, number, number];
 } {
   const section = getSectionById(sectionId);
-  const midRx = (LOWER_RX_INNER + LOWER_RX_OUTER) * 0.52;
-  const midRz = (LOWER_RZ_INNER + LOWER_RZ_OUTER) * 0.52;
+  const midRx = (LOWER_RX_INNER + LOWER_RX_OUTER) * 0.50;
+  const midRz = (LOWER_RZ_INNER + LOWER_RZ_OUTER) * 0.50;
   const tx = Math.cos(section.angleRad) * midRx;
   const tz = Math.sin(section.angleRad) * midRz;
-  const ty = (LOWER_Y_BASE + LOWER_Y_TOP) * 0.50;
+  const ty = (LOWER_Y_BASE + LOWER_Y_TOP) * 0.48;
 
-  // Position camera across/inward from the section looking squarely into its rows & crowd
-  const camRx = LOWER_RX_INNER - 11.5;
-  const camRz = LOWER_RZ_INNER - 9.0;
+  // Position camera across court from the section so EVERY row (A–J) and seat (1–16) is visible
+  const camRx = -LOWER_RX_INNER * 0.42;
+  const camRz = -LOWER_RZ_INNER * 0.42;
   const cx = Math.cos(section.angleRad) * camRx;
   const cz = Math.sin(section.angleRad) * camRz;
-  const cy = ty + 3.2;
+  const cy = ty + 8.6;
 
-  return { pos: [cx, cy, cz], target: [tx, ty - 0.5, tz] };
+  return { pos: [cx, cy, cz], target: [tx, ty - 0.6, tz] };
 }
 
 /**
